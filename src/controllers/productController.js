@@ -1,0 +1,387 @@
+const pool = require("../db/pool");
+
+async function getProducts(req, res) {
+  const { store_id } = req.query;
+  try {
+    const result = store_id
+      ? await pool.query(
+          "SELECT * FROM products WHERE store_id = $1 ORDER BY created_at DESC",
+          [store_id]
+        )
+      : await pool.query("SELECT * FROM products ORDER BY created_at DESC");
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch products" });
+  }
+}
+
+// Looks up a single variant by barcode (scoped to a store, since barcode
+// is only unique per-store) - the POS scan-to-add-item lookup.
+async function getVariantByBarcode(req, res) {
+  const { store_id, barcode } = req.query;
+
+  if (!store_id || !barcode) {
+    return res.status(400).json({ error: "store_id and barcode are required" });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT v.*, p.name AS product_name, p.category, p.brand, p.gst_rate
+       FROM variants v
+       JOIN products p ON p.id = v.product_id
+       WHERE v.store_id = $1 AND v.barcode = $2`,
+      [store_id, barcode]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "No variant found for this barcode" });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch variant by barcode" });
+  }
+}
+
+async function getProductById(req, res) {
+  const { id } = req.params;
+  try {
+    const productResult = await pool.query(
+      "SELECT * FROM products WHERE id = $1",
+      [id]
+    );
+    if (productResult.rows.length === 0) {
+      return res.status(404).json({ error: "Product not found" });
+    }
+
+    const [variantsResult, imagesResult] = await Promise.all([
+      pool.query(
+        "SELECT * FROM variants WHERE product_id = $1 ORDER BY created_at",
+        [id]
+      ),
+      pool.query("SELECT * FROM product_images WHERE product_id = $1", [id]),
+    ]);
+
+    res.json({
+      ...productResult.rows[0],
+      variants: variantsResult.rows,
+      images: imagesResult.rows,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch product" });
+  }
+}
+
+// Creates or updates a product together with its variants and images in one
+// transaction, matching the single save-page UI (create when body has no id,
+// edit when it does). Variants/images omitted from the payload are removed;
+// ones with an id are updated, ones without are inserted.
+async function saveProduct(req, res) {
+  const {
+    id,
+    store_id,
+    staff_id,
+    name,
+    category,
+    brand,
+    hsn_code,
+    gst_rate,
+    is_active,
+    variants = [],
+    images = [],
+  } = req.body;
+
+  if (!store_id || !name) {
+    return res.status(400).json({ error: "store_id and name are required" });
+  }
+
+  for (const v of variants) {
+    if (!v.size || !v.colour || !v.barcode || v.selling_price === undefined) {
+      return res.status(400).json({
+        error:
+          "each variant requires size, colour, barcode and selling_price",
+      });
+    }
+    if (v.opening_qty !== undefined && v.opening_qty <= 0) {
+      return res
+        .status(400)
+        .json({ error: "opening_qty must be a positive number" });
+    }
+  }
+
+  for (const img of images) {
+    if (!img.url) {
+      return res.status(400).json({ error: "each image requires a url" });
+    }
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    let product;
+    if (id) {
+      const result = await client.query(
+        `UPDATE products
+         SET name = $1, category = $2, brand = $3, hsn_code = $4,
+             gst_rate = $5, is_active = $6
+         WHERE id = $7 AND store_id = $8
+         RETURNING *`,
+        [
+          name,
+          category ?? null,
+          brand ?? null,
+          hsn_code ?? null,
+          gst_rate ?? 0,
+          is_active ?? true,
+          id,
+          store_id,
+        ]
+      );
+      if (result.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "Product not found" });
+      }
+      product = result.rows[0];
+    } else {
+      const result = await client.query(
+        `INSERT INTO products (store_id, name, category, brand, hsn_code, gst_rate, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING *`,
+        [
+          store_id,
+          name,
+          category ?? null,
+          brand ?? null,
+          hsn_code ?? null,
+          gst_rate ?? 0,
+          is_active ?? true,
+        ]
+      );
+      product = result.rows[0];
+    }
+
+    const keptVariantIds = [];
+    const savedVariants = [];
+    for (const v of variants) {
+      if (v.id) {
+        const result = await client.query(
+          `UPDATE variants
+           SET size = $1, colour = $2, barcode = $3, cost_price = $4,
+               selling_price = $5, low_stock_level = $6, is_active = $7
+           WHERE id = $8 AND product_id = $9
+           RETURNING *`,
+          [
+            v.size,
+            v.colour,
+            v.barcode,
+            v.cost_price ?? 0,
+            v.selling_price,
+            v.low_stock_level ?? 2,
+            v.is_active ?? true,
+            v.id,
+            product.id,
+          ]
+        );
+        if (result.rows.length === 0) {
+          throw Object.assign(
+            new Error(`Variant ${v.id} not found for this product`),
+            { statusCode: 404 }
+          );
+        }
+        let updatedVariant = result.rows[0];
+
+        if (
+          v.stock_qty !== undefined &&
+          v.stock_qty !== updatedVariant.stock_qty
+        ) {
+          if (!staff_id) {
+            throw Object.assign(
+              new Error("staff_id is required when stock_qty changes"),
+              { statusCode: 400 }
+            );
+          }
+          const delta = v.stock_qty - updatedVariant.stock_qty;
+          await client.query(
+            `INSERT INTO stock_movements (store_id, variant_id, qty, reason, staff_id)
+             VALUES ($1, $2, $3, 'correction', $4)`,
+            [store_id, updatedVariant.id, delta, staff_id]
+          );
+          const requanted = await client.query(
+            `UPDATE variants SET stock_qty = $1 WHERE id = $2 RETURNING *`,
+            [v.stock_qty, updatedVariant.id]
+          );
+          updatedVariant = requanted.rows[0];
+        }
+
+        savedVariants.push(updatedVariant);
+        keptVariantIds.push(v.id);
+      } else {
+        const result = await client.query(
+          `INSERT INTO variants
+            (store_id, product_id, size, colour, barcode, cost_price, selling_price, low_stock_level, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           RETURNING *`,
+          [
+            store_id,
+            product.id,
+            v.size,
+            v.colour,
+            v.barcode,
+            v.cost_price ?? 0,
+            v.selling_price,
+            v.low_stock_level ?? 2,
+            v.is_active ?? true,
+          ]
+        );
+        let newVariant = result.rows[0];
+
+        if (v.opening_qty) {
+          if (!staff_id) {
+            throw Object.assign(
+              new Error("staff_id is required when opening_qty is set"),
+              { statusCode: 400 }
+            );
+          }
+          await client.query(
+            `INSERT INTO stock_movements (store_id, variant_id, qty, reason, staff_id)
+             VALUES ($1, $2, $3, 'correction', $4)`,
+            [store_id, newVariant.id, v.opening_qty, staff_id]
+          );
+          const updated = await client.query(
+            `UPDATE variants SET stock_qty = stock_qty + $1 WHERE id = $2 RETURNING *`,
+            [v.opening_qty, newVariant.id]
+          );
+          newVariant = updated.rows[0];
+        }
+
+        savedVariants.push(newVariant);
+        keptVariantIds.push(newVariant.id);
+      }
+    }
+
+    const droppedVariants =
+      keptVariantIds.length > 0
+        ? await client.query(
+            "SELECT id FROM variants WHERE product_id = $1 AND id != ALL($2::uuid[])",
+            [product.id, keptVariantIds]
+          )
+        : await client.query("SELECT id FROM variants WHERE product_id = $1", [
+            product.id,
+          ]);
+
+    for (const { id: droppedId } of droppedVariants.rows) {
+      const hasMovements = await client.query(
+        "SELECT 1 FROM stock_movements WHERE variant_id = $1 LIMIT 1",
+        [droppedId]
+      );
+      if (hasMovements.rows.length > 0) {
+        // has stock history: deactivate instead of deleting, to keep the ledger intact
+        await client.query(
+          "UPDATE variants SET is_active = false WHERE id = $1",
+          [droppedId]
+        );
+      } else {
+        await client.query("DELETE FROM variants WHERE id = $1", [droppedId]);
+      }
+    }
+
+    const keptImageIds = [];
+    const savedImages = [];
+    for (const img of images) {
+      if (img.id) {
+        const result = await client.query(
+          `UPDATE product_images
+           SET colour = $1, url = $2
+           WHERE id = $3 AND product_id = $4
+           RETURNING *`,
+          [img.colour ?? null, img.url, img.id, product.id]
+        );
+        if (result.rows.length === 0) {
+          throw Object.assign(
+            new Error(`Image ${img.id} not found for this product`),
+            { statusCode: 404 }
+          );
+        }
+        savedImages.push(result.rows[0]);
+        keptImageIds.push(img.id);
+      } else {
+        const result = await client.query(
+          `INSERT INTO product_images (store_id, product_id, colour, url)
+           VALUES ($1, $2, $3, $4)
+           RETURNING *`,
+          [store_id, product.id, img.colour ?? null, img.url]
+        );
+        savedImages.push(result.rows[0]);
+        keptImageIds.push(result.rows[0].id);
+      }
+    }
+
+    if (keptImageIds.length > 0) {
+      await client.query(
+        "DELETE FROM product_images WHERE product_id = $1 AND id != ALL($2::uuid[])",
+        [product.id, keptImageIds]
+      );
+    } else {
+      await client.query("DELETE FROM product_images WHERE product_id = $1", [
+        product.id,
+      ]);
+    }
+
+    await client.query("COMMIT");
+
+    res.status(id ? 200 : 201).json({
+      ...product,
+      variants: savedVariants,
+      images: savedImages,
+    });
+  } catch (err) {
+    await client.query("ROLLBACK");
+
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
+    if (err.code === "23505") {
+      return res.status(409).json({
+        error:
+          "duplicate barcode, or size/colour already exists for this product",
+      });
+    }
+    if (err.code === "23503") {
+      return res
+        .status(400)
+        .json({ error: "store_id or staff_id does not exist" });
+    }
+    console.error(err);
+    res.status(500).json({ error: "Failed to save product" });
+  } finally {
+    client.release();
+  }
+}
+
+async function deleteProduct(req, res) {
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      "DELETE FROM products WHERE id = $1 RETURNING id",
+      [id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Product not found" });
+    }
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to delete product" });
+  }
+}
+
+module.exports = {
+  saveProduct,
+  getProducts,
+  getProductById,
+  getVariantByBarcode,
+  deleteProduct,
+};

@@ -1,0 +1,10 @@
+@baseUrl = http://localhost:8000
+
+### Health / test route
+GET {{baseUrl}}/test
+
+### List all tables in the database
+GET {{baseUrl}}/db/tables
+
+### List tables in a specific schema
+GET {{baseUrl}}/db/tables?schema=public

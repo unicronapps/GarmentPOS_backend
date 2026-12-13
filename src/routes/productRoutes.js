@@ -1,0 +1,20 @@
+const express = require("express");
+const productController = require("../controllers/productController");
+
+const router = express.Router();
+
+// Create or update a product together with its variants and images
+router.post("/", productController.saveProduct);
+router.put("/:id", (req, res) =>
+  productController.saveProduct(
+    Object.assign(req, { body: { ...req.body, id: req.params.id } }),
+    res
+  )
+);
+
+router.get("/", productController.getProducts);
+router.get("/variants/by-barcode", productController.getVariantByBarcode);
+router.get("/:id", productController.getProductById);
+router.delete("/:id", productController.deleteProduct);
+
+module.exports = router;

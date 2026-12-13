@@ -1,0 +1,121 @@
+@baseUrl = http://192.168.29.47:8000
+@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
+@productId = 5e5ecac6-2841-43c6-ad5d-4186ab8dc2a0
+@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
+
+### Create product with variants and images (single save)
+### Top-level staff_id is used for any stock_movements rows created by this
+### request. opening_qty on a new variant records an initial stock_movements
+### entry (reason: correction) and sets that variant's stock_qty.
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "name": "Men's Crew Neck T-Shirt",
+  "category": "T-Shirts",
+  "brand": "HouseBrand",
+  "hsn_code": "6109",
+  "gst_rate": 5,
+  "variants": [
+    {
+      "size": "M",
+      "colour": "Black",
+      "barcode": "8901234567890",
+      "cost_price": 150,
+      "selling_price": 399,
+      "low_stock_level": 3,
+      "opening_qty": 20
+    },
+    {
+      "size": "L",
+      "colour": "Black",
+      "barcode": "8901234567891",
+      "cost_price": 150,
+      "selling_price": 399,
+      "low_stock_level": 3,
+      "opening_qty": 15
+    }
+  ],
+  "images": [
+    { "colour": "Black", "url": "https://example.com/images/tshirt-black.jpg" }
+  ]
+}
+
+### Edit product: update existing variant/image, add a new variant,
+### and drop any variant/image not included in this payload.
+### Replace the variant/image "id" values with real ones from the create response.
+PUT {{baseUrl}}/products/{{productId}}
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "name": "Men's Crew Neck T-Shirt (Updated)",
+  "category": "T-Shirts",
+  "brand": "HouseBrand",
+  "hsn_code": "6109",
+  "gst_rate": 12,
+  "variants": [
+    {
+      "id": "ad48c885-308f-4d1d-9585-5b46415f73bf",
+      "size": "M",
+      "colour": "Blackssss",
+      "barcode": "8901234567890asas",
+      "cost_price": 150,
+      "selling_price": 349,
+      "low_stock_level": 99,
+      "stock_qty": 10000
+    }
+  ],
+  "images": [
+
+  ]
+}
+
+### Edit product: adjust an existing variant's stock_qty.
+### stock_qty is the DESIRED total, not a delta - only creates a
+### stock_movements row (reason: correction) if it differs from the
+### variant's current stock_qty. staff_id (top-level) is required when it does.
+PUT {{baseUrl}}/products/{{productId}}
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "name": "Men's Crew Neck T-Shirt (Updated)",
+  "category": "T-Shirts",
+  "brand": "HouseBrand",
+  "hsn_code": "6109",
+  "gst_rate": 12,
+  "variants": [
+    {
+      "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
+      "size": "M",
+      "colour": "Black",
+      "barcode": "8901234567890",
+      "cost_price": 150,
+      "selling_price": 349,
+      "low_stock_level": 3,
+      "stock_qty": 25
+    }
+  ],
+  "images": []
+}
+
+### List all products
+GET {{baseUrl}}/products
+
+### List products for a store
+GET {{baseUrl}}/products?store_id={{storeId}}
+
+### Get product by id (includes variants and images)
+GET {{baseUrl}}/products/{{productId}}
+
+### Search variant by barcode (POS scan-to-add-item lookup).
+### Returns the variant joined with its parent product's name/category/brand/gst_rate.
+GET {{baseUrl}}/products/variants/by-barcode?store_id={{storeId}}&barcode=8901234567890
+
+### Delete product
+DELETE {{baseUrl}}/products/{{productId}}
