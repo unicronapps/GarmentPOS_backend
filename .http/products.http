@@ -113,6 +113,9 @@ GET {{baseUrl}}/products?store_id={{storeId}}
 ### Get product by id (includes variants and images)
 GET {{baseUrl}}/products/{{productId}}
 
+### Search products by partial name match (returns full info: variants + images)
+GET {{baseUrl}}/products/search?store_id={{storeId}}&name=test
+
 ### Search variant by barcode (POS scan-to-add-item lookup).
 ### Returns the variant joined with its parent product's name/category/brand/gst_rate.
 GET {{baseUrl}}/products/variants/by-barcode?store_id={{storeId}}&barcode=8901234567890

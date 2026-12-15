@@ -43,6 +43,52 @@ async function getVariantByBarcode(req, res) {
   }
 }
 
+// Searches products by partial name match (case-insensitive), optionally
+// scoped to a store, and returns each product with its variants and images.
+async function searchProductsByName(req, res) {
+  const { store_id, name } = req.query;
+
+  if (!name) {
+    return res.status(400).json({ error: "name is required" });
+  }
+
+  try {
+    const result = store_id
+      ? await pool.query(
+          "SELECT * FROM products WHERE store_id = $1 AND name ILIKE $2 ORDER BY created_at DESC",
+          [store_id, `%${name}%`]
+        )
+      : await pool.query(
+          "SELECT * FROM products WHERE name ILIKE $1 ORDER BY created_at DESC",
+          [`%${name}%`]
+        );
+
+    const products = await Promise.all(
+      result.rows.map(async (product) => {
+        const [variantsResult, imagesResult] = await Promise.all([
+          pool.query(
+            "SELECT * FROM variants WHERE product_id = $1 ORDER BY created_at",
+            [product.id]
+          ),
+          pool.query("SELECT * FROM product_images WHERE product_id = $1", [
+            product.id,
+          ]),
+        ]);
+        return {
+          ...product,
+          variants: variantsResult.rows,
+          images: imagesResult.rows,
+        };
+      })
+    );
+
+    res.json(products);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to search products" });
+  }
+}
+
 async function getProductById(req, res) {
   const { id } = req.params;
   try {
@@ -381,6 +427,7 @@ async function deleteProduct(req, res) {
 module.exports = {
   saveProduct,
   getProducts,
+  searchProductsByName,
   getProductById,
   getVariantByBarcode,
   deleteProduct,

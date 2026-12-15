@@ -13,6 +13,7 @@ router.put("/:id", (req, res) =>
 );
 
 router.get("/", productController.getProducts);
+router.get("/search", productController.searchProductsByName);
 router.get("/variants/by-barcode", productController.getVariantByBarcode);
 router.get("/:id", productController.getProductById);
 router.delete("/:id", productController.deleteProduct);
