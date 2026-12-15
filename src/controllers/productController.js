@@ -216,8 +216,8 @@ async function saveProduct(req, res) {
         const result = await client.query(
           `UPDATE variants
            SET size = $1, colour = $2, barcode = $3, cost_price = $4,
-               selling_price = $5, low_stock_level = $6, is_active = $7
-           WHERE id = $8 AND product_id = $9
+               selling_price = $5, mrp = $6, low_stock_level = $7, is_active = $8
+           WHERE id = $9 AND product_id = $10
            RETURNING *`,
           [
             v.size,
@@ -225,6 +225,7 @@ async function saveProduct(req, res) {
             v.barcode,
             v.cost_price ?? 0,
             v.selling_price,
+            v.mrp ?? 0,
             v.low_stock_level ?? 2,
             v.is_active ?? true,
             v.id,
@@ -267,8 +268,8 @@ async function saveProduct(req, res) {
       } else {
         const result = await client.query(
           `INSERT INTO variants
-            (store_id, product_id, size, colour, barcode, cost_price, selling_price, low_stock_level, is_active)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            (store_id, product_id, size, colour, barcode, cost_price, selling_price, mrp, low_stock_level, is_active)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            RETURNING *`,
           [
             store_id,
@@ -278,6 +279,7 @@ async function saveProduct(req, res) {
             v.barcode,
             v.cost_price ?? 0,
             v.selling_price,
+            v.mrp ?? 0,
             v.low_stock_level ?? 2,
             v.is_active ?? true,
           ]
