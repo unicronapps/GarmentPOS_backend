@@ -1,6 +1,6 @@
 @baseUrl = http://192.168.29.47:8000
 @storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
-@variantId = ad48c885-308f-4d1d-9585-5b46415f73bf
+@variantId = 5cd01aae-e9a7-4a4d-8bae-1447b459cfdb
 @productId = 46c98d1a-b75a-40fc-a49d-803c45e505ba
 
 ### Stock movement history for one variant, newest first

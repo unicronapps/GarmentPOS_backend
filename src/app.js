@@ -7,6 +7,7 @@ const productRoutes = require("./routes/productRoutes");
 const customerRoutes = require("./routes/customerRoutes");
 const stockMovementRoutes = require("./routes/stockMovementRoutes");
 const saleRoutes = require("./routes/saleRoutes");
+const returnRoutes = require("./routes/returnRoutes");
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use("/products", productRoutes);
 app.use("/customers", customerRoutes);
 app.use("/stock-movements", stockMovementRoutes);
 app.use("/sales", saleRoutes);
+app.use("/returns", returnRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: "Not found" });

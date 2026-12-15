@@ -3,7 +3,7 @@
 @staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
 @customerId = 2b572fea-5c5d-4ebd-b3b2-531934be8c59
 @variantId = ad48c885-308f-4d1d-9585-5b46415f73bf
-@saleId = 00000000-0000-0000-0000-000000000000
+@saleId = 2159ad60-eff6-43f7-86c1-437d0c3a9d80
 
 ### Create a sale (checkout). Decrements stock (stock_movements, reason: sale),
 ### records payments, and earns loyalty points on the customer (1 point per
