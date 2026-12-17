@@ -19,6 +19,9 @@ Content-Type: application/json
 ### List all stores
 GET {{baseUrl}}/admin/stores
 
+### Search stores by partial, case-insensitive name match
+GET {{baseUrl}}/admin/stores?name=demo
+
 ### Get store by id
 GET {{baseUrl}}/admin/stores/{{storeId}}
 

@@ -26,7 +26,6 @@ CREATE TABLE staff (
   name        text NOT NULL,
   phone       text NOT NULL,
   role        text NOT NULL CHECK (role IN ('owner','manager','cashier')),
-  pin_hash    text,
   is_active   boolean NOT NULL DEFAULT true,
   created_at  timestamptz NOT NULL DEFAULT now(),
   UNIQUE (store_id, id),
@@ -34,16 +33,38 @@ CREATE TABLE staff (
 );
 
 -- ---------- catalogue ----------
+CREATE TABLE brands (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL REFERENCES stores(id),
+  name        text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (store_id, id),
+  UNIQUE (store_id, name)
+);
+
+CREATE TABLE categories (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL REFERENCES stores(id),
+  name        text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (store_id, id),
+  UNIQUE (store_id, name)
+);
+
 CREATE TABLE products (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   store_id    uuid NOT NULL REFERENCES stores(id),
   name        text NOT NULL,
-  category    text,
-  brand       text,
+  category    text,          -- free text, kept for backward compatibility
+  brand       text,          -- free text, kept for backward compatibility
+  category_id uuid,
+  brand_id    uuid,
   hsn_code    text,
   gst_rate    numeric(5,2) NOT NULL DEFAULT 0 CHECK (gst_rate >= 0),
   is_active   boolean NOT NULL DEFAULT true,
   created_at  timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (store_id, brand_id)    REFERENCES brands (store_id, id),
+  FOREIGN KEY (store_id, category_id) REFERENCES categories (store_id, id),
   UNIQUE (store_id, id)
 );
 

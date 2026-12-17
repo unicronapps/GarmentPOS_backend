@@ -1,0 +1,22 @@
+@baseUrl = http://192.168.29.47:8000
+
+### Log in with phone + OTP. OTP is hardcoded to "1234" for now (no SMS
+### provider yet). On success returns a JWT (valid 12h) and the staff's
+### public info. Create the staff first via POST /admin/createUser or
+### POST /admin/staff.
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "phone": "9999999999",
+  "otp": "1234"
+}
+
+### Wrong OTP - expect 401
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "phone": "9999999999",
+  "otp": "0000"
+}

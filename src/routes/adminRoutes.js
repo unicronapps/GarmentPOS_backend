@@ -12,6 +12,7 @@ router.put("/stores/:id", storeController.updateStore);
 router.delete("/stores/:id", storeController.deleteStore);
 
 // Staff
+router.post("/createUser", staffController.createStaff);
 router.post("/staff", staffController.createStaff);
 router.get("/staff", staffController.getStaff);
 router.get("/staff/:id", staffController.getStaffById);

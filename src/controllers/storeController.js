@@ -44,10 +44,14 @@ async function createStore(req, res) {
 }
 
 async function getStores(req, res) {
+  const { name } = req.query;
   try {
-    const result = await pool.query(
-      "SELECT * FROM stores ORDER BY created_at DESC"
-    );
+    const result = name
+      ? await pool.query(
+          "SELECT * FROM stores WHERE name ILIKE $1 ORDER BY created_at DESC",
+          [`%${name}%`]
+        )
+      : await pool.query("SELECT * FROM stores ORDER BY created_at DESC");
     res.json(result.rows);
   } catch (err) {
     console.error(err);

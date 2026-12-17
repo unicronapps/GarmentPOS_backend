@@ -1,10 +1,9 @@
-const bcrypt = require("bcryptjs");
 const pool = require("../db/pool");
 
 const ROLES = ["owner", "manager", "cashier"];
 
 async function createStaff(req, res) {
-  const { store_id, name, phone, role, pin, is_active } = req.body;
+  const { store_id, name, phone, role, is_active } = req.body;
 
   if (!store_id || !name || !phone || !role) {
     return res
@@ -19,13 +18,11 @@ async function createStaff(req, res) {
   }
 
   try {
-    const pinHash = pin ? await bcrypt.hash(pin, 10) : null;
-
     const result = await pool.query(
-      `INSERT INTO staff (store_id, name, phone, role, pin_hash, is_active)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO staff (store_id, name, phone, role, is_active)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id, store_id, name, phone, role, is_active, created_at`,
-      [store_id, name, phone, role, pinHash, is_active ?? true]
+      [store_id, name, phone, role, is_active ?? true]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
@@ -82,7 +79,7 @@ async function getStaffById(req, res) {
 
 async function updateStaff(req, res) {
   const { id } = req.params;
-  const { name, phone, role, pin, is_active } = req.body;
+  const { name, phone, role, is_active } = req.body;
 
   if (role && !ROLES.includes(role)) {
     return res
@@ -110,12 +107,6 @@ async function updateStaff(req, res) {
     updates.push(`is_active = $${idx++}`);
     values.push(is_active);
   }
-  if (pin !== undefined) {
-    const pinHash = await bcrypt.hash(pin, 10);
-    updates.push(`pin_hash = $${idx++}`);
-    values.push(pinHash);
-  }
-
   if (updates.length === 0) {
     return res.status(400).json({ error: "No fields to update" });
   }

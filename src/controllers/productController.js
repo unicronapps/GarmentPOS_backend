@@ -131,6 +131,8 @@ async function saveProduct(req, res) {
     name,
     category,
     brand,
+    category_id,
+    brand_id,
     hsn_code,
     gst_rate,
     is_active,
@@ -171,14 +173,16 @@ async function saveProduct(req, res) {
     if (id) {
       const result = await client.query(
         `UPDATE products
-         SET name = $1, category = $2, brand = $3, hsn_code = $4,
-             gst_rate = $5, is_active = $6
-         WHERE id = $7 AND store_id = $8
+         SET name = $1, category = $2, brand = $3, category_id = $4, brand_id = $5,
+             hsn_code = $6, gst_rate = $7, is_active = $8
+         WHERE id = $9 AND store_id = $10
          RETURNING *`,
         [
           name,
           category ?? null,
           brand ?? null,
+          category_id ?? null,
+          brand_id ?? null,
           hsn_code ?? null,
           gst_rate ?? 0,
           is_active ?? true,
@@ -193,14 +197,16 @@ async function saveProduct(req, res) {
       product = result.rows[0];
     } else {
       const result = await client.query(
-        `INSERT INTO products (store_id, name, category, brand, hsn_code, gst_rate, is_active)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO products (store_id, name, category, brand, category_id, brand_id, hsn_code, gst_rate, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING *`,
         [
           store_id,
           name,
           category ?? null,
           brand ?? null,
+          category_id ?? null,
+          brand_id ?? null,
           hsn_code ?? null,
           gst_rate ?? 0,
           is_active ?? true,

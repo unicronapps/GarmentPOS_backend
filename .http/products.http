@@ -2,11 +2,16 @@
 @storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
 @productId = 5e5ecac6-2841-43c6-ad5d-4186ab8dc2a0
 @staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
+@brandId = 00000000-0000-0000-0000-000000000000
+@categoryId = 00000000-0000-0000-0000-000000000000
 
 ### Create product with variants and images (single save)
 ### Top-level staff_id is used for any stock_movements rows created by this
 ### request. opening_qty on a new variant records an initial stock_movements
 ### entry (reason: correction) and sets that variant's stock_qty.
+### category/brand (text) are kept for backward compatibility; category_id/brand_id
+### are the new FK references to the /categories and /brands tables - both optional,
+### independent of each other.
 POST {{baseUrl}}/products
 Content-Type: application/json
 
@@ -16,6 +21,8 @@ Content-Type: application/json
   "name": "Men's Crew Neck T-Shirt",
   "category": "T-Shirts",
   "brand": "HouseBrand",
+  "category_id": "{{categoryId}}",
+  "brand_id": "{{brandId}}",
   "hsn_code": "6109",
   "gst_rate": 5,
   "variants": [
