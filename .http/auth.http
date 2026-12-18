@@ -1,22 +1,56 @@
 @baseUrl = http://192.168.29.47:8000
 
-### Log in with phone + OTP. OTP is hardcoded to "1234" for now (no SMS
-### provider yet). On success returns a JWT (valid 12h) and the staff's
-### public info. Create the staff first via POST /admin/createUser or
-### POST /admin/staff.
-POST {{baseUrl}}/auth/login
+### App admin login - single static password from ADMIN_PASSWORD env var.
+### Returns a token (role: admin) for all /admin/* routes except this one.
+POST {{baseUrl}}/admin/login
 Content-Type: application/json
 
 {
-  "phone": "9999999999",
+  "password": "699b3ae39552c392f5e51b21962703eb38cd9b2fe462fe0a"
+}
+
+### Step 1: Staff requests an OTP for their phone. Confirms the phone
+### belongs to an active staff member. No SMS provider yet, so nothing is
+### actually sent - the OTP is hardcoded to "1234" until one is wired up.
+### Create the staff first via POST /admin/createUser or POST /admin/staff
+### (requires an admin token).
+POST {{baseUrl}}/auth/send-otp
+Content-Type: application/json
+
+{
+  "phone": "9876543210"
+}
+
+### send-otp with an unknown phone - expect 404
+POST {{baseUrl}}/auth/send-otp
+Content-Type: application/json
+
+{
+  "phone": "0000000000"
+}
+
+### Step 2: Staff verifies the OTP ("1234" for now) and receives a JWT
+### (valid 12h) scoped to that staff's store (token also embeds store_name),
+### plus the staff's public info and the full store record.
+POST {{baseUrl}}/auth/verify-otp
+Content-Type: application/json
+
+{
+  "phone": "9876543210",
   "otp": "1234"
 }
 
-### Wrong OTP - expect 401
-POST {{baseUrl}}/auth/login
+### verify-otp with the wrong OTP - expect 401
+POST {{baseUrl}}/auth/verify-otp
 Content-Type: application/json
 
 {
   "phone": "9999999999",
   "otp": "0000"
 }
+
+### verify-otp when a phone is active at more than one store returns 409
+### instead of silently picking one. POST /admin/staff/createUser now blocks
+### creating a second active staff row for a phone already active at a
+### different store, so this case should no longer occur through normal use -
+### it would only show up from data created before that check existed.

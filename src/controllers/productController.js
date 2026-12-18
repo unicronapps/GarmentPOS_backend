@@ -1,14 +1,12 @@
 const pool = require("../db/pool");
 
 async function getProducts(req, res) {
-  const { store_id } = req.query;
+  const store_id = req.auth.store_id;
   try {
-    const result = store_id
-      ? await pool.query(
-          "SELECT * FROM products WHERE store_id = $1 ORDER BY created_at DESC",
-          [store_id]
-        )
-      : await pool.query("SELECT * FROM products ORDER BY created_at DESC");
+    const result = await pool.query(
+      "SELECT * FROM products WHERE store_id = $1 ORDER BY created_at DESC",
+      [store_id]
+    );
     res.json(result.rows);
   } catch (err) {
     console.error(err);
@@ -19,10 +17,11 @@ async function getProducts(req, res) {
 // Looks up a single variant by barcode (scoped to a store, since barcode
 // is only unique per-store) - the POS scan-to-add-item lookup.
 async function getVariantByBarcode(req, res) {
-  const { store_id, barcode } = req.query;
+  const store_id = req.auth.store_id;
+  const { barcode } = req.query;
 
-  if (!store_id || !barcode) {
-    return res.status(400).json({ error: "store_id and barcode are required" });
+  if (!barcode) {
+    return res.status(400).json({ error: "barcode is required" });
   }
 
   try {
@@ -46,22 +45,18 @@ async function getVariantByBarcode(req, res) {
 // Searches products by partial name match (case-insensitive), optionally
 // scoped to a store, and returns each product with its variants and images.
 async function searchProductsByName(req, res) {
-  const { store_id, name } = req.query;
+  const store_id = req.auth.store_id;
+  const { name } = req.query;
 
   if (!name) {
     return res.status(400).json({ error: "name is required" });
   }
 
   try {
-    const result = store_id
-      ? await pool.query(
-          "SELECT * FROM products WHERE store_id = $1 AND name ILIKE $2 ORDER BY created_at DESC",
-          [store_id, `%${name}%`]
-        )
-      : await pool.query(
-          "SELECT * FROM products WHERE name ILIKE $1 ORDER BY created_at DESC",
-          [`%${name}%`]
-        );
+    const result = await pool.query(
+      "SELECT * FROM products WHERE store_id = $1 AND name ILIKE $2 ORDER BY created_at DESC",
+      [store_id, `%${name}%`]
+    );
 
     const products = await Promise.all(
       result.rows.map(async (product) => {
@@ -91,10 +86,11 @@ async function searchProductsByName(req, res) {
 
 async function getProductById(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   try {
     const productResult = await pool.query(
-      "SELECT * FROM products WHERE id = $1",
-      [id]
+      "SELECT * FROM products WHERE id = $1 AND store_id = $2",
+      [id, store_id]
     );
     if (productResult.rows.length === 0) {
       return res.status(404).json({ error: "Product not found" });
@@ -124,10 +120,10 @@ async function getProductById(req, res) {
 // edit when it does). Variants/images omitted from the payload are removed;
 // ones with an id are updated, ones without are inserted.
 async function saveProduct(req, res) {
+  const store_id = req.auth.store_id;
+  const staff_id = req.auth.staff_id;
   const {
     id,
-    store_id,
-    staff_id,
     name,
     category,
     brand,
@@ -140,8 +136,8 @@ async function saveProduct(req, res) {
     images = [],
   } = req.body;
 
-  if (!store_id || !name) {
-    return res.status(400).json({ error: "store_id and name are required" });
+  if (!name) {
+    return res.status(400).json({ error: "name is required" });
   }
 
   for (const v of variants) {
@@ -417,10 +413,11 @@ async function saveProduct(req, res) {
 
 async function deleteProduct(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   try {
     const result = await pool.query(
-      "DELETE FROM products WHERE id = $1 RETURNING id",
-      [id]
+      "DELETE FROM products WHERE id = $1 AND store_id = $2 RETURNING id",
+      [id, store_id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "Product not found" });

@@ -17,6 +17,7 @@ router.post("/staff", staffController.createStaff);
 router.get("/staff", staffController.getStaff);
 router.get("/staff/:id", staffController.getStaffById);
 router.put("/staff/:id", staffController.updateStaff);
+router.put("/staff/:id/deactivate", staffController.deactivateStaff);
 router.delete("/staff/:id", staffController.deleteStaff);
 
 module.exports = router;

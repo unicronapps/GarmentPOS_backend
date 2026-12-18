@@ -4,11 +4,9 @@ const pool = require("../db/pool");
 // of a product (product_id), newest first. Joins in the variant's
 // size/colour/barcode so the history reads without extra lookups.
 async function getStockMovements(req, res) {
-  const { store_id, variant_id, product_id } = req.query;
+  const store_id = req.auth.store_id;
+  const { variant_id, product_id } = req.query;
 
-  if (!store_id) {
-    return res.status(400).json({ error: "store_id is required" });
-  }
   if (!variant_id && !product_id) {
     return res
       .status(400)

@@ -1,0 +1,137 @@
+@baseUrl = http://localhost:8000
+@storeId = 034b00a6-5595-4647-865b-cb83a482efbc
+@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3OTc0ODM0MjcsImV4cCI6MTc5NzU2OTgyN30.5M4aTpOJnT0-eJAq4AchBYc8Ft3aU-h6h6ciI_qCWSs
+
+### Admin login
+POST {{baseUrl}}/admin/login
+Content-Type: application/json
+
+{
+  "password": "replace-with-admin-password"
+}
+
+### ---------- stores ----------
+
+### Create store
+POST {{baseUrl}}/admin/stores
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Demo 1 Garment Store",
+  "subdomain": "demo-garmentss",
+  "phone": "9999999999",
+  "address": "123 Market Street",
+  "gstin": "22AAAAA0000A1Z5",
+  "upi_id": "demo@upi",
+  "points_per_100": 1,
+  "rupees_per_point": 0.5
+}
+
+### List all stores
+GET {{baseUrl}}/admin/stores
+Authorization: Bearer {{adminToken}}
+
+### Search stores by partial, case-insensitive name match
+GET {{baseUrl}}/admin/stores?name=demo 1
+Authorization: Bearer {{adminToken}}
+
+### Get store by id
+GET {{baseUrl}}/admin/stores/{{storeId}}
+Authorization: Bearer {{adminToken}}
+
+### Update store
+PUT {{baseUrl}}/admin/stores/{{storeId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Demo 1 Garment Store",
+  "phone": "8888888888"
+}
+
+### Delete store
+DELETE {{baseUrl}}/admin/stores/{{storeId}}
+Authorization: Bearer {{adminToken}}
+
+### ---------- staff ----------
+
+### Create staff
+POST {{baseUrl}}/admin/staff
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "store_id": "{{storeId}}",
+  "name": "Ramesh Kumar",
+  "phone": "9876543210",
+  "role": "seller"
+}
+
+### Create staff via the createUser route (same as POST /admin/staff)
+POST {{baseUrl}}/admin/createUser
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "store_id": "{{storeId}}",
+  "name": "Suresh Kumar",
+  "phone": "9876543211",
+  "role": "seller"
+}
+
+### List all staff
+GET {{baseUrl}}/admin/staff
+Authorization: Bearer {{adminToken}}
+
+### List staff for a store
+GET {{baseUrl}}/admin/staff?store_id={{storeId}}
+Authorization: Bearer {{adminToken}}
+
+### Get staff by id
+GET {{baseUrl}}/admin/staff/{{staffId}}
+Authorization: Bearer {{adminToken}}
+
+### Update staff
+PUT {{baseUrl}}/admin/staff/{{staffId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Ramesh Kumar Updated",
+  "role": "manager",
+  "is_active": true
+}
+
+### Deactivate staff (via updateStaff's generic is_active field)
+PUT {{baseUrl}}/admin/staff/{{staffId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "is_active": false
+}
+
+### Deactivate staff via the dedicated route - the sanctioned way to free up
+### a phone number for reuse as active staff at another store.
+PUT {{baseUrl}}/admin/staff/{{staffId}}/deactivate
+Authorization: Bearer {{adminToken}}
+
+### Create staff at a second store, with a phone already active at another
+### store - expect 409. (Create the first staff member above, at @storeId,
+### then try this against a different store's id.)
+POST {{baseUrl}}/admin/staff
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "store_id": "replace-with-a-different-store-id",
+  "name": "Conflicting Staff",
+  "phone": "9876543210",
+  "role": "seller"
+}
+
+### Delete staff
+DELETE {{baseUrl}}/admin/staff/{{staffId}}
+Authorization: Bearer {{adminToken}}

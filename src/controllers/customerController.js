@@ -1,10 +1,11 @@
 const pool = require("../db/pool");
 
 async function createCustomer(req, res) {
-  const { store_id, phone, name } = req.body;
+  const store_id = req.auth.store_id;
+  const { phone, name } = req.body;
 
-  if (!store_id || !phone) {
-    return res.status(400).json({ error: "store_id and phone are required" });
+  if (!phone) {
+    return res.status(400).json({ error: "phone is required" });
   }
 
   try {
@@ -32,11 +33,8 @@ async function createCustomer(req, res) {
 // Lists customers for a store, or searches by phone (partial match) when
 // `phone` is given - the lookup a store person does at checkout.
 async function getCustomers(req, res) {
-  const { store_id, phone } = req.query;
-
-  if (!store_id) {
-    return res.status(400).json({ error: "store_id is required" });
-  }
+  const store_id = req.auth.store_id;
+  const { phone } = req.query;
 
   try {
     const result = phone
@@ -59,10 +57,12 @@ async function getCustomers(req, res) {
 
 async function getCustomerById(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   try {
-    const result = await pool.query("SELECT * FROM customers WHERE id = $1", [
-      id,
-    ]);
+    const result = await pool.query(
+      "SELECT * FROM customers WHERE id = $1 AND store_id = $2",
+      [id, store_id]
+    );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "Customer not found" });
     }
@@ -77,11 +77,12 @@ async function getCustomerById(req, res) {
 // newest first, joined with the sale's bill_no for context where present.
 async function getLoyaltyEntries(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
 
   try {
     const customerResult = await pool.query(
-      "SELECT id FROM customers WHERE id = $1",
-      [id]
+      "SELECT id FROM customers WHERE id = $1 AND store_id = $2",
+      [id, store_id]
     );
     if (customerResult.rows.length === 0) {
       return res.status(404).json({ error: "Customer not found" });
@@ -104,6 +105,7 @@ async function getLoyaltyEntries(req, res) {
 
 async function updateCustomer(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   const { phone, name } = req.body;
 
   const updates = [];
@@ -123,11 +125,11 @@ async function updateCustomer(req, res) {
     return res.status(400).json({ error: "No fields to update" });
   }
 
-  values.push(id);
+  values.push(id, store_id);
 
   try {
     const result = await pool.query(
-      `UPDATE customers SET ${updates.join(", ")} WHERE id = $${idx} RETURNING *`,
+      `UPDATE customers SET ${updates.join(", ")} WHERE id = $${idx} AND store_id = $${idx + 1} RETURNING *`,
       values
     );
     if (result.rows.length === 0) {
@@ -147,10 +149,11 @@ async function updateCustomer(req, res) {
 
 async function deleteCustomer(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   try {
     const result = await pool.query(
-      "DELETE FROM customers WHERE id = $1 RETURNING id",
-      [id]
+      "DELETE FROM customers WHERE id = $1 AND store_id = $2 RETURNING id",
+      [id, store_id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "Customer not found" });

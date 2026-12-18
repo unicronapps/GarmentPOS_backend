@@ -6,19 +6,12 @@ const REFUND_METHODS = ["cash", "upi", "card", "points"];
 const REDEEM_RATE = 1;
 
 async function createReturn(req, res) {
-  const {
-    store_id,
-    staff_id,
-    sale_id,
-    reason,
-    refund_method,
-    items = [],
-  } = req.body;
+  const store_id = req.auth.store_id;
+  const staff_id = req.auth.staff_id;
+  const { sale_id, reason, refund_method, items = [] } = req.body;
 
-  if (!store_id || !staff_id || !sale_id) {
-    return res
-      .status(400)
-      .json({ error: "store_id, staff_id and sale_id are required" });
+  if (!sale_id) {
+    return res.status(400).json({ error: "sale_id is required" });
   }
   if (!REFUND_METHODS.includes(refund_method)) {
     return res.status(400).json({
@@ -169,11 +162,8 @@ async function createReturn(req, res) {
 }
 
 async function getReturns(req, res) {
-  const { store_id, sale_id } = req.query;
-
-  if (!store_id) {
-    return res.status(400).json({ error: "store_id is required" });
-  }
+  const store_id = req.auth.store_id;
+  const { sale_id } = req.query;
 
   try {
     const result = sale_id
@@ -194,10 +184,12 @@ async function getReturns(req, res) {
 
 async function getReturnById(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   try {
-    const returnResult = await pool.query("SELECT * FROM returns WHERE id = $1", [
-      id,
-    ]);
+    const returnResult = await pool.query(
+      "SELECT * FROM returns WHERE id = $1 AND store_id = $2",
+      [id, store_id]
+    );
     if (returnResult.rows.length === 0) {
       return res.status(404).json({ error: "Return not found" });
     }

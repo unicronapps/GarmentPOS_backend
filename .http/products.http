@@ -1,24 +1,22 @@
 @baseUrl = http://192.168.29.47:8000
-@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
-@productId = 5e5ecac6-2841-43c6-ad5d-4186ab8dc2a0
-@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
+@productId = 8cecc327-77c3-4e77-8643-a5c20cb0028b
 @brandId = 00000000-0000-0000-0000-000000000000
 @categoryId = 00000000-0000-0000-0000-000000000000
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5NzU3MDY1NywiZXhwIjoxNzk3NjEzODU3fQ.Cwbpt6dlL5jdTraZRwuFQdewlErOmYcKjP0M4nfn8gE
 
-### Create product with variants and images (single save)
-### Top-level staff_id is used for any stock_movements rows created by this
-### request. opening_qty on a new variant records an initial stock_movements
-### entry (reason: correction) and sets that variant's stock_qty.
+### Create product with variants and images (single save).
+### store_id/staff_id now come from the Bearer token, not the body.
+### opening_qty on a new variant records an initial stock_movements entry
+### (reason: correction) and sets that variant's stock_qty.
 ### category/brand (text) are kept for backward compatibility; category_id/brand_id
 ### are the new FK references to the /categories and /brands tables - both optional,
 ### independent of each other.
 POST {{baseUrl}}/products
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
-  "store_id": "{{storeId}}",
-  "staff_id": "{{staffId}}",
-  "name": "Men's Crew Neck T-Shirt",
+  "name": "Test Men's Crew Neck T-Shirt 1",
   "category": "T-Shirts",
   "brand": "HouseBrand",
   "category_id": "{{categoryId}}",
@@ -57,10 +55,9 @@ Content-Type: application/json
 ### Replace the variant/image "id" values with real ones from the create response.
 PUT {{baseUrl}}/products/{{productId}}
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
-  "store_id": "{{storeId}}",
-  "staff_id": "{{staffId}}",
   "name": "Men's Crew Neck T-Shirt (Updated)",
   "category": "T-Shirts",
   "brand": "HouseBrand",
@@ -87,13 +84,12 @@ Content-Type: application/json
 ### Edit product: adjust an existing variant's stock_qty.
 ### stock_qty is the DESIRED total, not a delta - only creates a
 ### stock_movements row (reason: correction) if it differs from the
-### variant's current stock_qty. staff_id (top-level) is required when it does.
+### variant's current stock_qty.
 PUT {{baseUrl}}/products/{{productId}}
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
-  "store_id": "{{storeId}}",
-  "staff_id": "{{staffId}}",
   "name": "Men's Crew Neck T-Shirt (Updated)",
   "category": "T-Shirts",
   "brand": "HouseBrand",
@@ -115,21 +111,23 @@ Content-Type: application/json
   "images": []
 }
 
-### List all products
+### List products for the logged-in staff's store
 GET {{baseUrl}}/products
-
-### List products for a store
-GET {{baseUrl}}/products?store_id={{storeId}}
+Authorization: Bearer {{token}}
 
 ### Get product by id (includes variants and images)
 GET {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{token}}
 
 ### Search products by partial name match (returns full info: variants + images)
-GET {{baseUrl}}/products/search?store_id={{storeId}}&name=test
+GET {{baseUrl}}/products/search?name=test
+Authorization: Bearer {{token}}
 
 ### Search variant by barcode (POS scan-to-add-item lookup).
 ### Returns the variant joined with its parent product's name/category/brand/gst_rate.
-GET {{baseUrl}}/products/variants/by-barcode?store_id={{storeId}}&barcode=8901234567890
+GET {{baseUrl}}/products/variants/by-barcode?barcode=8901234567890
+Authorization: Bearer {{token}}
 
 ### Delete product
 DELETE {{baseUrl}}/products/{{productId}}
+Authorization: Bearer {{token}}

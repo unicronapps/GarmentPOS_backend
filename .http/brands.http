@@ -1,22 +1,24 @@
 @baseUrl = http://192.168.29.47:8000
-@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
 @brandId = 00000000-0000-0000-0000-000000000000
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5NzU3MDY1NywiZXhwIjoxNzk3NjEzODU3fQ.Cwbpt6dlL5jdTraZRwuFQdewlErOmYcKjP0M4nfn8gE
 
-### Create a brand
+### Create a brand. store_id comes from the Bearer token.
 POST {{baseUrl}}/brands
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
-  "store_id": "{{storeId}}",
-  "name": "HouseBrand"
+  "name": "Jack and Johnes"
 }
 
-### List brands for a store
-GET {{baseUrl}}/brands?store_id={{storeId}}
+### List brands for the logged-in staff's store
+GET {{baseUrl}}/brands
+Authorization: Bearer {{token}}
 
 ### Update a brand's name
 PUT {{baseUrl}}/brands/{{brandId}}
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "name": "HouseBrand Renamed"
@@ -24,3 +26,4 @@ Content-Type: application/json
 
 ### Delete a brand (fails with 409 if any product still references it)
 DELETE {{baseUrl}}/brands/{{brandId}}
+Authorization: Bearer {{token}}

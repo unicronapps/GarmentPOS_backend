@@ -8,9 +8,9 @@ const REDEEM_RATE = 1;
 const EARN_RATE = 100;
 
 async function createSale(req, res) {
+  const store_id = req.auth.store_id;
+  const staff_id = req.auth.staff_id;
   const {
-    store_id,
-    staff_id,
     customer_id,
     items = [],
     discount = 0,
@@ -18,11 +18,6 @@ async function createSale(req, res) {
     payments = [],
   } = req.body;
 
-  if (!store_id || !staff_id) {
-    return res
-      .status(400)
-      .json({ error: "store_id and staff_id are required" });
-  }
   if (items.length === 0) {
     return res.status(400).json({ error: "items must not be empty" });
   }
@@ -263,11 +258,8 @@ async function createSale(req, res) {
 }
 
 async function getSales(req, res) {
-  const { store_id, customer_id } = req.query;
-
-  if (!store_id) {
-    return res.status(400).json({ error: "store_id is required" });
-  }
+  const store_id = req.auth.store_id;
+  const { customer_id } = req.query;
 
   try {
     const result = customer_id
@@ -288,23 +280,35 @@ async function getSales(req, res) {
 
 async function getSaleById(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   try {
-    const saleResult = await pool.query("SELECT * FROM sales WHERE id = $1", [
-      id,
-    ]);
+    const saleResult = await pool.query(
+      "SELECT * FROM sales WHERE id = $1 AND store_id = $2",
+      [id, store_id]
+    );
     if (saleResult.rows.length === 0) {
       return res.status(404).json({ error: "Sale not found" });
     }
 
-    const [itemsResult, paymentsResult] = await Promise.all([
+    const [itemsResult, paymentsResult, loyaltyResult] = await Promise.all([
       pool.query("SELECT * FROM sale_items WHERE sale_id = $1", [id]),
       pool.query("SELECT * FROM payments WHERE sale_id = $1", [id]),
+      pool.query("SELECT * FROM loyalty_entries WHERE sale_id = $1", [id]),
     ]);
+
+    const pointsRedeemed = loyaltyResult.rows
+      .filter((e) => e.points < 0)
+      .reduce((sum, e) => sum - e.points, 0);
+    const pointsEarned = loyaltyResult.rows
+      .filter((e) => e.points > 0)
+      .reduce((sum, e) => sum + e.points, 0);
 
     res.json({
       ...saleResult.rows[0],
       items: itemsResult.rows,
       payments: paymentsResult.rows,
+      points_redeemed: pointsRedeemed,
+      points_earned: pointsEarned,
     });
   } catch (err) {
     console.error(err);

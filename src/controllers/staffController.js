@@ -1,6 +1,6 @@
 const pool = require("../db/pool");
 
-const ROLES = ["owner", "manager", "cashier"];
+const ROLES = ["owner", "manager", "seller"];
 
 async function createStaff(req, res) {
   const { store_id, name, phone, role, is_active } = req.body;
@@ -18,6 +18,18 @@ async function createStaff(req, res) {
   }
 
   try {
+    const conflict = await pool.query(
+      `SELECT id, store_id FROM staff
+       WHERE phone = $1 AND is_active = true AND store_id != $2`,
+      [phone, store_id]
+    );
+    if (conflict.rows.length > 0) {
+      return res.status(409).json({
+        error:
+          "This phone number is already active for staff at another store. Deactivate that staff member first.",
+      });
+    }
+
     const result = await pool.query(
       `INSERT INTO staff (store_id, name, phone, role, is_active)
        VALUES ($1, $2, $3, $4, $5)
@@ -134,6 +146,26 @@ async function updateStaff(req, res) {
   }
 }
 
+// Sanctioned way to free up a phone number for reuse at another store -
+// see the cross-store active-phone check in createStaff.
+async function deactivateStaff(req, res) {
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      `UPDATE staff SET is_active = false WHERE id = $1
+       RETURNING id, store_id, name, phone, role, is_active, created_at`,
+      [id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Staff not found" });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to deactivate staff" });
+  }
+}
+
 async function deleteStaff(req, res) {
   const { id } = req.params;
   try {
@@ -156,5 +188,6 @@ module.exports = {
   getStaff,
   getStaffById,
   updateStaff,
+  deactivateStaff,
   deleteStaff,
 };

@@ -1,10 +1,11 @@
 const pool = require("../db/pool");
 
 async function createBrand(req, res) {
-  const { store_id, name } = req.body;
+  const store_id = req.auth.store_id;
+  const { name } = req.body;
 
-  if (!store_id || !name) {
-    return res.status(400).json({ error: "store_id and name are required" });
+  if (!name) {
+    return res.status(400).json({ error: "name is required" });
   }
 
   try {
@@ -28,11 +29,7 @@ async function createBrand(req, res) {
 }
 
 async function getBrands(req, res) {
-  const { store_id } = req.query;
-
-  if (!store_id) {
-    return res.status(400).json({ error: "store_id is required" });
-  }
+  const store_id = req.auth.store_id;
 
   try {
     const result = await pool.query(
@@ -48,6 +45,7 @@ async function getBrands(req, res) {
 
 async function updateBrand(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   const { name } = req.body;
 
   if (!name) {
@@ -56,8 +54,8 @@ async function updateBrand(req, res) {
 
   try {
     const result = await pool.query(
-      "UPDATE brands SET name = $1 WHERE id = $2 RETURNING *",
-      [name, id]
+      "UPDATE brands SET name = $1 WHERE id = $2 AND store_id = $3 RETURNING *",
+      [name, id, store_id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "Brand not found" });
@@ -76,10 +74,11 @@ async function updateBrand(req, res) {
 
 async function deleteBrand(req, res) {
   const { id } = req.params;
+  const store_id = req.auth.store_id;
   try {
     const result = await pool.query(
-      "DELETE FROM brands WHERE id = $1 RETURNING id",
-      [id]
+      "DELETE FROM brands WHERE id = $1 AND store_id = $2 RETURNING id",
+      [id, store_id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "Brand not found" });

@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 
 const adminRoutes = require("./routes/adminRoutes");
+const adminAuthRoutes = require("./routes/adminAuthRoutes");
 const authRoutes = require("./routes/authRoutes");
 const dbRoutes = require("./routes/dbRoutes");
 const productRoutes = require("./routes/productRoutes");
@@ -11,6 +12,7 @@ const customerRoutes = require("./routes/customerRoutes");
 const stockMovementRoutes = require("./routes/stockMovementRoutes");
 const saleRoutes = require("./routes/saleRoutes");
 const returnRoutes = require("./routes/returnRoutes");
+const { requireAdmin, requireStaff } = require("./middleware/auth");
 
 const app = express();
 
@@ -22,15 +24,16 @@ app.get("/test", (req, res) => {
 });
 
 app.use("/db", dbRoutes);
-app.use("/admin", adminRoutes);
+app.use("/admin/login", adminAuthRoutes);
+app.use("/admin", requireAdmin, adminRoutes);
 app.use("/auth", authRoutes);
-app.use("/products", productRoutes);
-app.use("/brands", brandRoutes);
-app.use("/categories", categoryRoutes);
-app.use("/customers", customerRoutes);
-app.use("/stock-movements", stockMovementRoutes);
-app.use("/sales", saleRoutes);
-app.use("/returns", returnRoutes);
+app.use("/products", requireStaff, productRoutes);
+app.use("/brands", requireStaff, brandRoutes);
+app.use("/categories", requireStaff, categoryRoutes);
+app.use("/customers", requireStaff, customerRoutes);
+app.use("/stock-movements", requireStaff, stockMovementRoutes);
+app.use("/sales", requireStaff, saleRoutes);
+app.use("/returns", requireStaff, returnRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: "Not found" });

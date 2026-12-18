@@ -1,19 +1,17 @@
 @baseUrl = http://192.168.29.47:8000
-@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
-@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
 @customerId = 2b572fea-5c5d-4ebd-b3b2-531934be8c59
 @variantId = ad48c885-308f-4d1d-9585-5b46415f73bf
-@saleId = 2159ad60-eff6-43f7-86c1-437d0c3a9d80
+@saleId = 89382c29-6da5-4cb3-b118-5eb31bb6ee7d
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5NzU3MDY1NywiZXhwIjoxNzk3NjEzODU3fQ.Cwbpt6dlL5jdTraZRwuFQdewlErOmYcKjP0M4nfn8gE
 
-### Create a sale (checkout). Decrements stock (stock_movements, reason: sale),
-### records payments, and earns loyalty points on the customer (1 point per
-### ₹100 of total), all in one transaction.
+### Create a sale (checkout). store_id/staff_id come from the Bearer token.
+### Decrements stock (stock_movements, reason: sale), records payments,
+### and earns loyalty points on the customer (1 point per ₹100 of total).
 POST {{baseUrl}}/sales
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
-  "store_id": "{{storeId}}",
-  "staff_id": "{{staffId}}",
   "customer_id": "{{customerId}}",
   "items": [
     { "variant_id": "{{variantId}}", "qty": 2 }
@@ -29,10 +27,9 @@ Content-Type: application/json
 ### have enough points_balance.
 POST {{baseUrl}}/sales
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
-  "store_id": "{{storeId}}",
-  "staff_id": "{{staffId}}",
   "customer_id": "{{customerId}}",
   "items": [
     { "variant_id": "{{variantId}}", "qty": 1 }
@@ -43,11 +40,14 @@ Content-Type: application/json
   ]
 }
 
-### List sales for a store
-GET {{baseUrl}}/sales?store_id={{storeId}}
+### List sales for the logged-in staff's store
+GET {{baseUrl}}/sales
+Authorization: Bearer {{token}}
 
 ### List sales for a customer
-GET {{baseUrl}}/sales?store_id={{storeId}}&customer_id={{customerId}}
+GET {{baseUrl}}/sales?customer_id={{customerId}}
+Authorization: Bearer {{token}}
 
 ### Get sale by id (includes items and payments)
 GET {{baseUrl}}/sales/{{saleId}}
+Authorization: Bearer {{token}}

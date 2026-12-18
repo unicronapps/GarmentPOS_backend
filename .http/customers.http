@@ -1,68 +1,39 @@
 @baseUrl = http://192.168.29.47:8000
-@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
 @customerId = 2b572fea-5c5d-4ebd-b3b2-531934be8c59
+@token = replace-with-staff-token-from-auth-login
 
-### Create customer
+### Create customer. store_id comes from the Bearer token.
 POST {{baseUrl}}/customers
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
-  "store_id": "{{storeId}}",
   "phone": "9876543210",
   "name": "Ramesh Kumar"
 }
 
 ### Search customers by phone (partial match) - the lookup a store person
 ### does at checkout before deciding whether to create a new customer.
-GET {{baseUrl}}/customers?store_id={{storeId}}&phone=9876
+GET {{baseUrl}}/customers?phone=9876
+Authorization: Bearer {{token}}
 
-### List all customers for a store
-GET {{baseUrl}}/customers?store_id={{storeId}}
+### List all customers for the logged-in staff's store
+GET {{baseUrl}}/customers
+Authorization: Bearer {{token}}
 
 ### Get customer by id
 GET {{baseUrl}}/customers/{{customerId}}
+Authorization: Bearer {{token}}
 
 ### Loyalty points transaction history for a customer (earns and
 ### redemptions), newest first, each joined with its sale's bill_no.
 GET {{baseUrl}}/customers/{{customerId}}/loyalty-entries
-
-# RESPONSE 
-# [
-#   {
-#     "id": "0c4e0125-d8bf-4ede-b615-36558b3add58",
-#     "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#     "customer_id": "2b572fea-5c5d-4ebd-b3b2-531934be8c59",
-#     "sale_id": "e61e361c-fbbb-4d81-9fc2-014676053aa6",
-#     "return_id": null,
-#     "points": -6,
-#     "created_at": "2026-12-13T16:48:26.822Z",
-#     "bill_no": "3"
-#   },
-#   {
-#     "id": "2bcb573f-e44b-4632-96f6-3f8ab8045ca8",
-#     "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#     "customer_id": "2b572fea-5c5d-4ebd-b3b2-531934be8c59",
-#     "sale_id": "e61e361c-fbbb-4d81-9fc2-014676053aa6",
-#     "return_id": null,
-#     "points": 198,
-#     "created_at": "2026-12-13T16:48:26.822Z",
-#     "bill_no": "3"
-#   },
-#   {
-#     "id": "bc1b7399-8d8d-4a28-97f3-2bf5ca18706f",
-#     "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#     "customer_id": "2b572fea-5c5d-4ebd-b3b2-531934be8c59",
-#     "sale_id": "93a1511a-e463-463a-8a77-edb036a7d416",
-#     "return_id": null,
-#     "points": 7,
-#     "created_at": "2026-12-13T16:23:45.909Z",
-#     "bill_no": "1"
-#   }
-# ]
+Authorization: Bearer {{token}}
 
 ### Update customer
 PUT {{baseUrl}}/customers/{{customerId}}
 Content-Type: application/json
+Authorization: Bearer {{token}}
 
 {
   "name": "Ramesh K."
@@ -70,3 +41,4 @@ Content-Type: application/json
 
 ### Delete customer
 DELETE {{baseUrl}}/customers/{{customerId}}
+Authorization: Bearer {{token}}
