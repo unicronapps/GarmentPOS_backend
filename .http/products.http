@@ -123,11 +123,6 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/products/search?name=test
 Authorization: Bearer {{token}}
 
-### Search variant by barcode (POS scan-to-add-item lookup).
-### Returns the variant joined with its parent product's name/category/brand/gst_rate.
-GET {{baseUrl}}/products/variants/by-barcode?barcode=8901234567890
-Authorization: Bearer {{token}}
-
 ### Delete product
 DELETE {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{token}}

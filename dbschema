@@ -98,6 +98,19 @@ CREATE TABLE variants (
   UNIQUE (product_id, size, colour)
 );
 
+-- Extra barcodes for a variant beyond its own generated one, e.g. a
+-- manufacturer-printed barcode already on the garment. Scanning tries
+-- variants.barcode first, then falls back to this table.
+CREATE TABLE variant_other_barcodes (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL,
+  variant_id  uuid NOT NULL,
+  barcode     text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (store_id, variant_id) REFERENCES variants (store_id, id),
+  UNIQUE (store_id, barcode)
+);
+
 -- ---------- customers ----------
 CREATE TABLE customers (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),

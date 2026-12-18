@@ -25,13 +25,25 @@ async function getVariantByBarcode(req, res) {
   }
 
   try {
-    const result = await pool.query(
+    let result = await pool.query(
       `SELECT v.*, p.name AS product_name, p.category, p.brand, p.gst_rate
        FROM variants v
        JOIN products p ON p.id = v.product_id
        WHERE v.store_id = $1 AND v.barcode = $2`,
       [store_id, barcode]
     );
+
+    if (result.rows.length === 0) {
+      result = await pool.query(
+        `SELECT v.*, p.name AS product_name, p.category, p.brand, p.gst_rate
+         FROM variant_other_barcodes ob
+         JOIN variants v ON v.id = ob.variant_id
+         JOIN products p ON p.id = v.product_id
+         WHERE ob.store_id = $1 AND ob.barcode = $2`,
+        [store_id, barcode]
+      );
+    }
+
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "No variant found for this barcode" });
     }
@@ -39,6 +51,105 @@ async function getVariantByBarcode(req, res) {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch variant by barcode" });
+  }
+}
+
+// Lists the extra (non-generated) barcodes attached to a variant, e.g.
+// manufacturer-printed ones.
+async function getOtherBarcodes(req, res) {
+  const store_id = req.auth.store_id;
+  const { variantId } = req.params;
+  try {
+    const result = await pool.query(
+      "SELECT * FROM variant_other_barcodes WHERE store_id = $1 AND variant_id = $2 ORDER BY created_at",
+      [store_id, variantId]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch other barcodes" });
+  }
+}
+
+async function addOtherBarcode(req, res) {
+  const store_id = req.auth.store_id;
+  const { variantId } = req.params;
+  const { barcode } = req.body;
+
+  if (!barcode) {
+    return res.status(400).json({ error: "barcode is required" });
+  }
+
+  try {
+    const variantResult = await pool.query(
+      "SELECT id FROM variants WHERE id = $1 AND store_id = $2",
+      [variantId, store_id]
+    );
+    if (variantResult.rows.length === 0) {
+      return res.status(404).json({ error: "Variant not found" });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO variant_other_barcodes (store_id, variant_id, barcode)
+       VALUES ($1, $2, $3)
+       RETURNING *`,
+      [store_id, variantId, barcode]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: "barcode already exists for this store" });
+    }
+    console.error(err);
+    res.status(500).json({ error: "Failed to add other barcode" });
+  }
+}
+
+async function updateOtherBarcode(req, res) {
+  const store_id = req.auth.store_id;
+  const { id } = req.params;
+  const { barcode } = req.body;
+
+  if (!barcode) {
+    return res.status(400).json({ error: "barcode is required" });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE variant_other_barcodes
+       SET barcode = $1
+       WHERE id = $2 AND store_id = $3
+       RETURNING *`,
+      [barcode, id, store_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Other barcode not found" });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: "barcode already exists for this store" });
+    }
+    console.error(err);
+    res.status(500).json({ error: "Failed to update other barcode" });
+  }
+}
+
+async function deleteOtherBarcode(req, res) {
+  const store_id = req.auth.store_id;
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      "DELETE FROM variant_other_barcodes WHERE id = $1 AND store_id = $2 RETURNING id",
+      [id, store_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Other barcode not found" });
+    }
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to delete other barcode" });
   }
 }
 
@@ -436,4 +547,8 @@ module.exports = {
   getProductById,
   getVariantByBarcode,
   deleteProduct,
+  getOtherBarcodes,
+  addOtherBarcode,
+  updateOtherBarcode,
+  deleteOtherBarcode,
 };
