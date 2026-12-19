@@ -14,6 +14,36 @@ async function getProducts(req, res) {
   }
 }
 
+// Finds where a barcode is already in use for this store, whether as a
+// variant's own generated barcode or as another variant's other-barcode -
+// so addOtherBarcode/updateOtherBarcode can report exactly which item holds it.
+async function findBarcodeOwner(store_id, barcode) {
+  const ownResult = await pool.query(
+    `SELECT v.id AS variant_id, v.size, v.colour, p.name AS product_name
+     FROM variants v
+     JOIN products p ON p.id = v.product_id
+     WHERE v.store_id = $1 AND v.barcode = $2`,
+    [store_id, barcode]
+  );
+  if (ownResult.rows.length > 0) {
+    return { ...ownResult.rows[0], as: "the variant's own barcode" };
+  }
+
+  const otherResult = await pool.query(
+    `SELECT v.id AS variant_id, v.size, v.colour, p.name AS product_name
+     FROM variant_other_barcodes ob
+     JOIN variants v ON v.id = ob.variant_id
+     JOIN products p ON p.id = v.product_id
+     WHERE ob.store_id = $1 AND ob.barcode = $2`,
+    [store_id, barcode]
+  );
+  if (otherResult.rows.length > 0) {
+    return { ...otherResult.rows[0], as: "another other-barcode" };
+  }
+
+  return null;
+}
+
 // Looks up a single variant by barcode (scoped to a store, since barcode
 // is only unique per-store) - the POS scan-to-add-item lookup.
 async function getVariantByBarcode(req, res) {
@@ -89,6 +119,14 @@ async function addOtherBarcode(req, res) {
       return res.status(404).json({ error: "Variant not found" });
     }
 
+    const owner = await findBarcodeOwner(store_id, barcode);
+    if (owner) {
+      return res.status(409).json({
+        error: `This barcode is already used by ${owner.product_name} (size ${owner.size}, colour ${owner.colour}) as ${owner.as}`,
+        variant_id: owner.variant_id,
+      });
+    }
+
     const result = await pool.query(
       `INSERT INTO variant_other_barcodes (store_id, variant_id, barcode)
        VALUES ($1, $2, $3)
@@ -115,6 +153,25 @@ async function updateOtherBarcode(req, res) {
   }
 
   try {
+    const existingResult = await pool.query(
+      "SELECT id, barcode FROM variant_other_barcodes WHERE id = $1 AND store_id = $2",
+      [id, store_id]
+    );
+    if (existingResult.rows.length === 0) {
+      return res.status(404).json({ error: "Other barcode not found" });
+    }
+
+    const owner =
+      barcode === existingResult.rows[0].barcode
+        ? null
+        : await findBarcodeOwner(store_id, barcode);
+    if (owner) {
+      return res.status(409).json({
+        error: `This barcode is already used by ${owner.product_name} (size ${owner.size}, colour ${owner.colour}) as ${owner.as}`,
+        variant_id: owner.variant_id,
+      });
+    }
+
     const result = await pool.query(
       `UPDATE variant_other_barcodes
        SET barcode = $1
@@ -122,9 +179,6 @@ async function updateOtherBarcode(req, res) {
        RETURNING *`,
       [barcode, id, store_id]
     );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: "Other barcode not found" });
-    }
     res.json(result.rows[0]);
   } catch (err) {
     if (err.code === "23505") {

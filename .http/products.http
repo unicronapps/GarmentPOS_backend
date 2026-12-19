@@ -123,6 +123,26 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/products/search?name=test
 Authorization: Bearer {{token}}
 
+### New dedicated product search route: by name substring, category_id(s), and/or
+### brand_id(s), any combination. All filters are optional and ANDed together;
+### multiple category_id/brand_id values (comma-separated) are OR'd (ANY-of).
+
+### Search by name only
+GET {{baseUrl}}/product-search?name=shirt
+Authorization: Bearer {{token}}
+
+### Filter by a single category
+GET {{baseUrl}}/product-search?category_id={{categoryId}}
+Authorization: Bearer {{token}}
+
+### Filter by multiple brands (comma-separated)
+GET {{baseUrl}}/product-search?brand_id={{brandId}},00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
+### Combine name + category + multiple brands
+GET {{baseUrl}}/product-search?name=shirt&category_id={{categoryId}}&brand_id={{brandId}},00000000-0000-0000-0000-000000000001
+Authorization: Bearer {{token}}
+
 ### Delete product
 DELETE {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{token}}
