@@ -40,6 +40,39 @@ Authorization: Bearer {{token}}
   ]
 }
 
+### Create a sale with a custom/quick ("calculator") line item - no variant_id,
+### no stock movement. unit_price * qty is the line amount; item_name is optional.
+### Can be mixed with normal catalogue items in the same bill.
+POST {{baseUrl}}/sales
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "items": [
+    { "is_custom": true, "item_name": "Alteration charge", "qty": 2, "unit_price": 312 },
+    { "is_custom": true, "qty": 1, "unit_price": 150 }
+  ],
+  "payments": [
+    { "method": "cash", "amount": 774 }
+  ]
+}
+
+### Create a sale mixing a catalogue item and a custom item
+POST {{baseUrl}}/sales
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "customer_id": "{{customerId}}",
+  "items": [
+    { "variant_id": "{{variantId}}", "qty": 1 },
+    { "is_custom": true, "item_name": "Tailoring", "qty": 1, "unit_price": 100 }
+  ],
+  "payments": [
+    { "method": "upi", "amount": 499 }
+  ]
+}
+
 ### List sales for the logged-in staff's store
 GET {{baseUrl}}/sales
 Authorization: Bearer {{token}}

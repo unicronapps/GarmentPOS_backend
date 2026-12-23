@@ -1,4 +1,5 @@
 const pool = require("../db/pool");
+const { deleteImages } = require("../storage/r2");
 
 async function getProducts(req, res) {
   const store_id = req.auth.store_id;
@@ -280,6 +281,26 @@ async function getProductById(req, res) {
   }
 }
 
+// Deletes stored files for images dropped from a product, skipping any still
+// used by another product. Runs after the save has committed, so a failure is
+// only logged.
+async function cleanUpImages(store_id, urls) {
+  if (urls.length === 0) return;
+  try {
+    const result = await pool.query(
+      "SELECT url FROM product_images WHERE store_id = $1 AND url = ANY($2::text[])",
+      [store_id, urls]
+    );
+    const inUse = new Set(result.rows.map((row) => row.url));
+    await deleteImages(
+      store_id,
+      urls.filter((url) => !inUse.has(url))
+    );
+  } catch (err) {
+    console.error("Failed to delete unused product images", err);
+  }
+}
+
 // Creates or updates a product together with its variants and images in one
 // transaction, matching the single save-page UI (create when body has no id,
 // edit when it does). Variants/images omitted from the payload are removed;
@@ -503,6 +524,11 @@ async function saveProduct(req, res) {
       }
     }
 
+    const previousImages = await client.query(
+      "SELECT url FROM product_images WHERE product_id = $1",
+      [product.id]
+    );
+
     const keptImageIds = [];
     const savedImages = [];
     for (const img of images) {
@@ -552,6 +578,14 @@ async function saveProduct(req, res) {
       variants: savedVariants,
       images: savedImages,
     });
+
+    const savedUrls = new Set(savedImages.map((img) => img.url));
+    cleanUpImages(
+      store_id,
+      previousImages.rows
+        .map((row) => row.url)
+        .filter((url) => !savedUrls.has(url))
+    );
   } catch (err) {
     await client.query("ROLLBACK");
 

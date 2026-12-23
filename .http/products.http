@@ -2,7 +2,7 @@
 @productId = 8cecc327-77c3-4e77-8643-a5c20cb0028b
 @brandId = 00000000-0000-0000-0000-000000000000
 @categoryId = 00000000-0000-0000-0000-000000000000
-@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5NzU3MDY1NywiZXhwIjoxNzk3NjEzODU3fQ.Cwbpt6dlL5jdTraZRwuFQdewlErOmYcKjP0M4nfn8gE
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5Nzc1MTcyMywiZXhwIjoxODA1NTI3NzIzfQ.4_LUA5gs9NAsWDQwNEhEhGPa76eyUNvRsXrzMekD3jc
 
 ### Create product with variants and images (single save).
 ### store_id/staff_id now come from the Bearer token, not the body.
@@ -49,6 +49,20 @@ Authorization: Bearer {{token}}
     { "colour": "Black", "url": "https://example.com/images/tshirt-black.jpg" }
   ]
 }
+
+### Upload a product image (JPEG/PNG/WebP, max 15 MB). Cropped to 1:1 and
+### compressed to 150 KB or less. Put the returned "url" in the images array of
+### the product save. The file path is relative to this .http folder.
+POST {{baseUrl}}/products/images
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=ImageBoundary
+
+--ImageBoundary
+Content-Disposition: form-data; name="image"; filename="Glossy Roll a Dice App Ico-512x512.jpeg"
+Content-Type: image/jpeg
+
+< ../Glossy Roll a Dice App Ico-512x512.jpeg
+--ImageBoundary--
 
 ### Edit product: update existing variant/image, add a new variant,
 ### and drop any variant/image not included in this payload.

@@ -22,14 +22,20 @@ async function createSale(req, res) {
     return res.status(400).json({ error: "items must not be empty" });
   }
   for (const it of items) {
-    if (!it.variant_id || !it.qty || it.qty <= 0) {
+    if (!it.qty || it.qty <= 0) {
+      return res.status(400).json({ error: "each item requires a positive qty" });
+    }
+    if (it.is_custom) {
+      if (it.unit_price === undefined || it.unit_price < 0) {
+        return res.status(400).json({
+          error: "each custom item requires a non-negative unit_price",
+        });
+      }
+    } else if (!it.variant_id) {
       return res
         .status(400)
-        .json({ error: "each item requires variant_id and a positive qty" });
+        .json({ error: "each item requires variant_id, or is_custom with unit_price" });
     }
-  }
-  if (payments.length === 0) {
-    return res.status(400).json({ error: "payments must not be empty" });
   }
   for (const p of payments) {
     if (!PAYMENT_METHODS.includes(p.method) || !p.amount || p.amount <= 0) {
@@ -59,6 +65,29 @@ async function createSale(req, res) {
     let tax = 0;
 
     for (const it of items) {
+      if (it.is_custom) {
+        const unitPrice = Number(it.unit_price);
+        const gstRate = Number(it.gst_rate ?? 0);
+        const itemDiscount = it.discount ?? 0;
+        const lineTotal = unitPrice * it.qty - itemDiscount;
+        const lineTax = (lineTotal * gstRate) / (100 + gstRate);
+
+        subtotal += lineTotal;
+        tax += lineTax;
+
+        lineItems.push({
+          variant_id: null,
+          is_custom: true,
+          item_name: it.item_name ?? null,
+          qty: it.qty,
+          unit_price: unitPrice,
+          unit_cost: 0,
+          gst_rate: gstRate,
+          line_total: lineTotal,
+        });
+        continue;
+      }
+
       const result = await client.query(
         `SELECT v.id, v.selling_price, v.cost_price, v.stock_qty, p.gst_rate
          FROM variants v
@@ -88,13 +117,15 @@ async function createSale(req, res) {
       const gstRate = Number(variant.gst_rate);
       const itemDiscount = it.discount ?? 0;
       const lineTotal = unitPrice * it.qty - itemDiscount;
-      const lineTax = (lineTotal * gstRate) / 100;
+      const lineTax = (lineTotal * gstRate) / (100 + gstRate);
 
       subtotal += lineTotal;
       tax += lineTax;
 
       lineItems.push({
         variant_id: it.variant_id,
+        is_custom: false,
+        item_name: null,
         qty: it.qty,
         unit_price: unitPrice,
         unit_cost: unitCost,
@@ -131,7 +162,7 @@ async function createSale(req, res) {
       }
     }
 
-    const total = subtotal + tax - discount - redeemedAmount;
+    const total = subtotal - discount - redeemedAmount;
     if (total < 0) {
       throw Object.assign(
         new Error("total cannot be negative after discount and redemption"),
@@ -139,6 +170,11 @@ async function createSale(req, res) {
       );
     }
 
+    if (payments.length === 0 && total > 0) {
+      throw Object.assign(new Error("payments must not be empty"), {
+        statusCode: 400,
+      });
+    }
     const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
     if (Math.abs(paymentsSum - total) > 0.01) {
       throw Object.assign(
@@ -166,13 +202,15 @@ async function createSale(req, res) {
     const savedItems = [];
     for (const li of lineItems) {
       const itemResult = await client.query(
-        `INSERT INTO sale_items (store_id, sale_id, variant_id, qty, unit_price, unit_cost, gst_rate, line_total)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO sale_items (store_id, sale_id, variant_id, is_custom, item_name, qty, unit_price, unit_cost, gst_rate, line_total)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING *`,
         [
           store_id,
           sale.id,
           li.variant_id,
+          li.is_custom,
+          li.item_name,
           li.qty,
           li.unit_price,
           li.unit_cost,
@@ -181,6 +219,8 @@ async function createSale(req, res) {
         ]
       );
       savedItems.push(itemResult.rows[0]);
+
+      if (li.is_custom) continue;
 
       await client.query(
         `INSERT INTO stock_movements (store_id, variant_id, qty, reason, sale_id, staff_id)

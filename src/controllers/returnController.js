@@ -100,15 +100,17 @@ async function createReturn(req, res) {
       savedItems.push(itemResult.rows[0]);
       totalRefund += Number(it.refund_amount);
 
-      await client.query(
-        `INSERT INTO stock_movements (store_id, variant_id, qty, reason, return_id, staff_id)
-         VALUES ($1, $2, $3, 'return', $4, $5)`,
-        [store_id, saleItem.variant_id, it.qty, ret.id, staff_id]
-      );
-      await client.query(
-        `UPDATE variants SET stock_qty = stock_qty + $1 WHERE id = $2 AND store_id = $3`,
-        [it.qty, saleItem.variant_id, store_id]
-      );
+      if (saleItem.variant_id) {
+        await client.query(
+          `INSERT INTO stock_movements (store_id, variant_id, qty, reason, return_id, staff_id)
+           VALUES ($1, $2, $3, 'return', $4, $5)`,
+          [store_id, saleItem.variant_id, it.qty, ret.id, staff_id]
+        );
+        await client.query(
+          `UPDATE variants SET stock_qty = stock_qty + $1 WHERE id = $2 AND store_id = $3`,
+          [it.qty, saleItem.variant_id, store_id]
+        );
+      }
     }
 
     let pointsCredited = null;

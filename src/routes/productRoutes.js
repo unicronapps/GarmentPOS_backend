@@ -1,7 +1,15 @@
 const express = require("express");
 const productController = require("../controllers/productController");
+const productImageController = require("../controllers/productImageController");
 
 const router = express.Router();
+
+// Upload one image; the returned url goes in the product save's images array
+router.post(
+  "/images",
+  productImageController.parseImage,
+  productImageController.uploadProductImage
+);
 
 // Create or update a product together with its variants and images
 router.post("/", productController.saveProduct);
