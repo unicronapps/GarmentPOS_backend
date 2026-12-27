@@ -1,7 +1,8 @@
-@baseUrl = http://localhost:8000
-@storeId = 034b00a6-5595-4647-865b-cb83a482efbc
-@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
-@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3OTc0ODM0MjcsImV4cCI6MTc5NzU2OTgyN30.5M4aTpOJnT0-eJAq4AchBYc8Ft3aU-h6h6ciI_qCWSs
+# @baseUrl = http://localhost:8000
+@baseUrl = https://tdaozonyx9.execute-api.ap-south-1.amazonaws.com
+@storeId = c691b976-eff4-46da-99fc-cd7d68e40582
+@staffId = 7a301504-6886-4d41-84be-13fb1e6d9fd3
+@adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3OTgzNzEwNTUsImV4cCI6MTc5ODQ1NzQ1NX0.XOu2V-0CwfzayuSP_OHY0EVRL5FNnjAa5gzyDkdk7Q4
 
 ### Admin login
 POST {{baseUrl}}/admin/login
@@ -19,12 +20,12 @@ Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
-  "name": "Demo 1 Garment Store",
-  "subdomain": "demo-garmentss",
-  "phone": "9999999999",
-  "address": "123 Market Street",
+  "name": "Garg Poshakh",
+  "subdomain": "parg-poshakh",
+  "phone": "8930135230",
+  "address": "Near Laxmi Narayan Mandir",
   "gstin": "22AAAAA0000A1Z5",
-  "upi_id": "demo@upi",
+  "upi_id": "8930135230@upi",
   "points_per_100": 1,
   "rupees_per_point": 0.5
 }
@@ -64,9 +65,9 @@ Authorization: Bearer {{adminToken}}
 
 {
   "store_id": "{{storeId}}",
-  "name": "Ramesh Kumar",
-  "phone": "9876543210",
-  "role": "seller"
+  "name": "Arun Garg",
+  "phone": "8930135230",
+  "role": "owner"
 }
 
 ### Create staff via the createUser route (same as POST /admin/staff)

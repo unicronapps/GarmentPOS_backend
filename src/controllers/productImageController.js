@@ -2,7 +2,9 @@ const multer = require("multer");
 const { compressImage } = require("../utils/compressImage");
 const { uploadImage } = require("../storage/r2");
 
-const MAX_UPLOAD_MB = 15;
+// Lambda caps request bodies at 6 MB (base64 adds ~33%), so keep uploads
+// under 4 MB. Can be raised via env when running on a regular server.
+const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB) || 4;
 
 const upload = multer({
   storage: multer.memoryStorage(),

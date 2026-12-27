@@ -4,3 +4,8 @@ node_modules/
 
 # secrets
 .env/
+
+# Serverless
+.serverless/
+env.*.yml
+!env.example.yml
