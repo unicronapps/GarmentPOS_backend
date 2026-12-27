@@ -1,4 +1,5 @@
 const pool = require("../db/pool");
+const { deleteImages } = require("../storage/r2");
 
 async function getProducts(req, res) {
   const store_id = req.auth.store_id;
@@ -14,6 +15,36 @@ async function getProducts(req, res) {
   }
 }
 
+// Finds where a barcode is already in use for this store, whether as a
+// variant's own generated barcode or as another variant's other-barcode -
+// so addOtherBarcode/updateOtherBarcode can report exactly which item holds it.
+async function findBarcodeOwner(store_id, barcode) {
+  const ownResult = await pool.query(
+    `SELECT v.id AS variant_id, v.size, v.colour, p.name AS product_name
+     FROM variants v
+     JOIN products p ON p.id = v.product_id
+     WHERE v.store_id = $1 AND v.barcode = $2`,
+    [store_id, barcode]
+  );
+  if (ownResult.rows.length > 0) {
+    return { ...ownResult.rows[0], as: "the variant's own barcode" };
+  }
+
+  const otherResult = await pool.query(
+    `SELECT v.id AS variant_id, v.size, v.colour, p.name AS product_name
+     FROM variant_other_barcodes ob
+     JOIN variants v ON v.id = ob.variant_id
+     JOIN products p ON p.id = v.product_id
+     WHERE ob.store_id = $1 AND ob.barcode = $2`,
+    [store_id, barcode]
+  );
+  if (otherResult.rows.length > 0) {
+    return { ...otherResult.rows[0], as: "another other-barcode" };
+  }
+
+  return null;
+}
+
 // Looks up a single variant by barcode (scoped to a store, since barcode
 // is only unique per-store) - the POS scan-to-add-item lookup.
 async function getVariantByBarcode(req, res) {
@@ -25,13 +56,25 @@ async function getVariantByBarcode(req, res) {
   }
 
   try {
-    const result = await pool.query(
+    let result = await pool.query(
       `SELECT v.*, p.name AS product_name, p.category, p.brand, p.gst_rate
        FROM variants v
        JOIN products p ON p.id = v.product_id
        WHERE v.store_id = $1 AND v.barcode = $2`,
       [store_id, barcode]
     );
+
+    if (result.rows.length === 0) {
+      result = await pool.query(
+        `SELECT v.*, p.name AS product_name, p.category, p.brand, p.gst_rate
+         FROM variant_other_barcodes ob
+         JOIN variants v ON v.id = ob.variant_id
+         JOIN products p ON p.id = v.product_id
+         WHERE ob.store_id = $1 AND ob.barcode = $2`,
+        [store_id, barcode]
+      );
+    }
+
     if (result.rows.length === 0) {
       return res.status(404).json({ error: "No variant found for this barcode" });
     }
@@ -39,6 +82,129 @@ async function getVariantByBarcode(req, res) {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch variant by barcode" });
+  }
+}
+
+// Lists the extra (non-generated) barcodes attached to a variant, e.g.
+// manufacturer-printed ones.
+async function getOtherBarcodes(req, res) {
+  const store_id = req.auth.store_id;
+  const { variantId } = req.params;
+  try {
+    const result = await pool.query(
+      "SELECT * FROM variant_other_barcodes WHERE store_id = $1 AND variant_id = $2 ORDER BY created_at",
+      [store_id, variantId]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch other barcodes" });
+  }
+}
+
+async function addOtherBarcode(req, res) {
+  const store_id = req.auth.store_id;
+  const { variantId } = req.params;
+  const { barcode } = req.body;
+
+  if (!barcode) {
+    return res.status(400).json({ error: "barcode is required" });
+  }
+
+  try {
+    const variantResult = await pool.query(
+      "SELECT id FROM variants WHERE id = $1 AND store_id = $2",
+      [variantId, store_id]
+    );
+    if (variantResult.rows.length === 0) {
+      return res.status(404).json({ error: "Variant not found" });
+    }
+
+    const owner = await findBarcodeOwner(store_id, barcode);
+    if (owner) {
+      return res.status(409).json({
+        error: `This barcode is already used by ${owner.product_name} (size ${owner.size}, colour ${owner.colour}) as ${owner.as}`,
+        variant_id: owner.variant_id,
+      });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO variant_other_barcodes (store_id, variant_id, barcode)
+       VALUES ($1, $2, $3)
+       RETURNING *`,
+      [store_id, variantId, barcode]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: "barcode already exists for this store" });
+    }
+    console.error(err);
+    res.status(500).json({ error: "Failed to add other barcode" });
+  }
+}
+
+async function updateOtherBarcode(req, res) {
+  const store_id = req.auth.store_id;
+  const { id } = req.params;
+  const { barcode } = req.body;
+
+  if (!barcode) {
+    return res.status(400).json({ error: "barcode is required" });
+  }
+
+  try {
+    const existingResult = await pool.query(
+      "SELECT id, barcode FROM variant_other_barcodes WHERE id = $1 AND store_id = $2",
+      [id, store_id]
+    );
+    if (existingResult.rows.length === 0) {
+      return res.status(404).json({ error: "Other barcode not found" });
+    }
+
+    const owner =
+      barcode === existingResult.rows[0].barcode
+        ? null
+        : await findBarcodeOwner(store_id, barcode);
+    if (owner) {
+      return res.status(409).json({
+        error: `This barcode is already used by ${owner.product_name} (size ${owner.size}, colour ${owner.colour}) as ${owner.as}`,
+        variant_id: owner.variant_id,
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE variant_other_barcodes
+       SET barcode = $1
+       WHERE id = $2 AND store_id = $3
+       RETURNING *`,
+      [barcode, id, store_id]
+    );
+    res.json(result.rows[0]);
+  } catch (err) {
+    if (err.code === "23505") {
+      return res.status(409).json({ error: "barcode already exists for this store" });
+    }
+    console.error(err);
+    res.status(500).json({ error: "Failed to update other barcode" });
+  }
+}
+
+async function deleteOtherBarcode(req, res) {
+  const store_id = req.auth.store_id;
+  const { id } = req.params;
+  try {
+    const result = await pool.query(
+      "DELETE FROM variant_other_barcodes WHERE id = $1 AND store_id = $2 RETURNING id",
+      [id, store_id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Other barcode not found" });
+    }
+    res.status(204).send();
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to delete other barcode" });
   }
 }
 
@@ -112,6 +278,26 @@ async function getProductById(req, res) {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch product" });
+  }
+}
+
+// Deletes stored files for images dropped from a product, skipping any still
+// used by another product. Runs after the save has committed, so a failure is
+// only logged.
+async function cleanUpImages(store_id, urls) {
+  if (urls.length === 0) return;
+  try {
+    const result = await pool.query(
+      "SELECT url FROM product_images WHERE store_id = $1 AND url = ANY($2::text[])",
+      [store_id, urls]
+    );
+    const inUse = new Set(result.rows.map((row) => row.url));
+    await deleteImages(
+      store_id,
+      urls.filter((url) => !inUse.has(url))
+    );
+  } catch (err) {
+    console.error("Failed to delete unused product images", err);
   }
 }
 
@@ -338,6 +524,11 @@ async function saveProduct(req, res) {
       }
     }
 
+    const previousImages = await client.query(
+      "SELECT url FROM product_images WHERE product_id = $1",
+      [product.id]
+    );
+
     const keptImageIds = [];
     const savedImages = [];
     for (const img of images) {
@@ -387,6 +578,14 @@ async function saveProduct(req, res) {
       variants: savedVariants,
       images: savedImages,
     });
+
+    const savedUrls = new Set(savedImages.map((img) => img.url));
+    cleanUpImages(
+      store_id,
+      previousImages.rows
+        .map((row) => row.url)
+        .filter((url) => !savedUrls.has(url))
+    );
   } catch (err) {
     await client.query("ROLLBACK");
 
@@ -436,4 +635,8 @@ module.exports = {
   getProductById,
   getVariantByBarcode,
   deleteProduct,
+  getOtherBarcodes,
+  addOtherBarcode,
+  updateOtherBarcode,
+  deleteOtherBarcode,
 };

@@ -1,4 +1,5 @@
-@baseUrl = http://192.168.29.47:8000
+# @baseUrl = http://192.168.29.47:8000
+@baseUrl = https://tdaozonyx9.execute-api.ap-south-1.amazonaws.com
 
 ### App admin login - single static password from ADMIN_PASSWORD env var.
 ### Returns a token (role: admin) for all /admin/* routes except this one.

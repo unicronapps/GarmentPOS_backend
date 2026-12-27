@@ -1,0 +1,50 @@
+service: posgarment-backend
+
+frameworkVersion: "2"
+
+# Serverless v2 doesn't know about newer Node runtimes; warn instead of failing.
+configValidationMode: warn
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  architecture: x86_64
+  region: ${opt:region, 'ap-south-1'}
+  stage: ${opt:stage, 'dev'}
+  memorySize: 1024
+  timeout: 29
+  lambdaHashingVersion: 20201221
+  httpApi:
+    cors: true
+  environment:
+    NODE_ENV: production
+    PG_POOL_MAX: "1"
+    MAX_UPLOAD_MB: "4"
+    PGHOST: ${file(./env.${self:provider.stage}.yml):PGHOST}
+    PGPORT: ${file(./env.${self:provider.stage}.yml):PGPORT}
+    PGDATABASE: ${file(./env.${self:provider.stage}.yml):PGDATABASE}
+    PGUSER: ${file(./env.${self:provider.stage}.yml):PGUSER}
+    PGPASSWORD: ${file(./env.${self:provider.stage}.yml):PGPASSWORD}
+    JWT_SECRET: ${file(./env.${self:provider.stage}.yml):JWT_SECRET}
+    ADMIN_PASSWORD: ${file(./env.${self:provider.stage}.yml):ADMIN_PASSWORD}
+    R2_ACCOUNT_ID: ${file(./env.${self:provider.stage}.yml):R2_ACCOUNT_ID}
+    R2_ACCESS_KEY_ID: ${file(./env.${self:provider.stage}.yml):R2_ACCESS_KEY_ID}
+    R2_SECRET_ACCESS_KEY: ${file(./env.${self:provider.stage}.yml):R2_SECRET_ACCESS_KEY}
+    R2_BUCKET: ${file(./env.${self:provider.stage}.yml):R2_BUCKET}
+    R2_PUBLIC_URL: ${file(./env.${self:provider.stage}.yml):R2_PUBLIC_URL}
+
+package:
+  patterns:
+    - "!**"
+    - "src/**"
+    - "node_modules/**"
+    - "package.json"
+    # Windows/wasm sharp binaries are useless on Lambda (Linux)
+    - "!node_modules/@img/sharp-win32-*/**"
+    - "!node_modules/@img/sharp-wasm32/**"
+
+functions:
+  api:
+    handler: src/lambda.handler
+    events:
+      - httpApi: "*"
