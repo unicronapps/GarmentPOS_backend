@@ -78,8 +78,8 @@ Authorization: Bearer {{adminToken}}
 
 {
   "store_id": "{{storeId}}",
-  "name": "Arun Garg",
-  "phone": "8930135230",
+  "name": "Seller 1",
+  "phone": "9876543212",
   "role": "owner"
 }
 

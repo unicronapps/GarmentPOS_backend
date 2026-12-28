@@ -97,3 +97,13 @@ Authorization: Bearer {{token}}
   ],
   "payments": [{ "method": "cash", "amount": 150 }]
 }
+
+### Sales by staff, summary (owner/manager token only). from/to are optional,
+### inclusive, YYYY-MM-DD.
+GET {{baseUrl}}/sales/by-staff?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### One staff member's totals and bills, for the same date range
+@staffId = d819d902-4edf-4615-83d8-a4c3107be02a
+GET {{baseUrl}}/sales/by-staff/{{staffId}}?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}

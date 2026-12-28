@@ -343,19 +343,20 @@ async function createSale(req, res) {
 }
 
 async function getSales(req, res) {
-  const store_id = req.auth.store_id;
-  const { customer_id } = req.query;
+  const { store_id, staff_id } = req.auth;
+  const { customer_id, mine } = req.query;
+  const limit = Math.min(parseInt(req.query.limit, 10) || 0, 200) || null;
 
   try {
-    const result = customer_id
-      ? await pool.query(
-          `SELECT * FROM sales WHERE store_id = $1 AND customer_id = $2 ORDER BY created_at DESC`,
-          [store_id, customer_id]
-        )
-      : await pool.query(
-          `SELECT * FROM sales WHERE store_id = $1 ORDER BY created_at DESC`,
-          [store_id]
-        );
+    const result = await pool.query(
+      `SELECT * FROM sales
+       WHERE store_id = $1
+         AND ($2::uuid IS NULL OR customer_id = $2::uuid)
+         AND ($3::uuid IS NULL OR staff_id = $3::uuid)
+       ORDER BY created_at DESC
+       LIMIT $4`, // LIMIT NULL returns everything
+      [store_id, customer_id || null, mine === "true" ? staff_id : null, limit]
+    );
     res.json(result.rows);
   } catch (err) {
     console.error(err);

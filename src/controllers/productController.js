@@ -9,7 +9,30 @@ async function getProducts(req, res) {
       "SELECT * FROM products WHERE store_id = $1 ORDER BY created_at DESC",
       [store_id]
     );
-    res.json(result.rows);
+    if (req.query.include !== "details") {
+      return res.json(result.rows);
+    }
+
+    // Three queries in total, however many products there are
+    const [variants, images] = await Promise.all([
+      pool.query("SELECT * FROM variants WHERE store_id = $1 ORDER BY created_at", [store_id]),
+      pool.query("SELECT * FROM product_images WHERE store_id = $1", [store_id]),
+    ]);
+    const byProduct = (rows) =>
+      rows.reduce((map, row) => {
+        (map[row.product_id] ||= []).push(row);
+        return map;
+      }, {});
+    const variantsOf = byProduct(variants.rows);
+    const imagesOf = byProduct(images.rows);
+
+    res.json(
+      result.rows.map((product) => ({
+        ...product,
+        variants: variantsOf[product.id] ?? [],
+        images: imagesOf[product.id] ?? [],
+      }))
+    );
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Failed to fetch products" });
