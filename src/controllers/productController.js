@@ -1,5 +1,6 @@
 const pool = require("../db/pool");
 const { deleteImages } = require("../storage/r2");
+const { resolveColor, resolveSize } = require("../utils/storeOptions");
 
 async function getProducts(req, res) {
   const store_id = req.auth.store_id;
@@ -400,16 +401,21 @@ async function saveProduct(req, res) {
     const keptVariantIds = [];
     const savedVariants = [];
     for (const v of variants) {
+      const colour = await resolveColor(client, store_id, v.color_id, v.colour);
+      const size = await resolveSize(client, store_id, v.size_id, v.size);
+
       if (v.id) {
         const result = await client.query(
           `UPDATE variants
            SET size = $1, colour = $2, barcode = $3, cost_price = $4,
-               selling_price = $5, mrp = $6, low_stock_level = $7, is_active = $8
+               selling_price = $5, mrp = $6, low_stock_level = $7, is_active = $8,
+               size_id = COALESCE($11::uuid, CASE WHEN lower(size) = lower($1) THEN size_id END),
+               color_id = COALESCE($12::uuid, CASE WHEN lower(colour) = lower($2) THEN color_id END)
            WHERE id = $9 AND product_id = $10
            RETURNING *`,
           [
-            v.size,
-            v.colour,
+            size.name,
+            colour.name,
             v.barcode,
             v.cost_price ?? 0,
             v.selling_price,
@@ -418,6 +424,8 @@ async function saveProduct(req, res) {
             v.is_active ?? true,
             v.id,
             product.id,
+            size.id,
+            colour.id,
           ]
         );
         if (result.rows.length === 0) {
@@ -456,20 +464,22 @@ async function saveProduct(req, res) {
       } else {
         const result = await client.query(
           `INSERT INTO variants
-            (store_id, product_id, size, colour, barcode, cost_price, selling_price, mrp, low_stock_level, is_active)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            (store_id, product_id, size, colour, barcode, cost_price, selling_price, mrp, low_stock_level, is_active, size_id, color_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
            RETURNING *`,
           [
             store_id,
             product.id,
-            v.size,
-            v.colour,
+            size.name,
+            colour.name,
             v.barcode,
             v.cost_price ?? 0,
             v.selling_price,
             v.mrp ?? 0,
             v.low_stock_level ?? 2,
             v.is_active ?? true,
+            size.id,
+            colour.id,
           ]
         );
         let newVariant = result.rows[0];

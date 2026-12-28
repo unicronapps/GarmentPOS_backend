@@ -10,6 +10,8 @@ router.get("/stores", storeController.getStores);
 router.get("/stores/:id", storeController.getStoreById);
 router.put("/stores/:id", storeController.updateStore);
 router.delete("/stores/:id", storeController.deleteStore);
+// Adds colours and sizes to a store (by business type and/or custom entries)
+router.post("/stores/:id/options", storeController.addStoreOptions);
 
 // Staff
 router.post("/createUser", staffController.createStaff);

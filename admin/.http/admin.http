@@ -1,6 +1,6 @@
-# @baseUrl = http://localhost:8000
-@baseUrl = https://tdaozonyx9.execute-api.ap-south-1.amazonaws.com
-@storeId = c691b976-eff4-46da-99fc-cd7d68e40582
+@baseUrl = http://localhost:8000
+# @baseUrl = https://tdaozonyx9.execute-api.ap-south-1.amazonaws.com
+@storeId = 034b00a6-5595-4647-865b-cb83a482efbc
 @staffId = 7a301504-6886-4d41-84be-13fb1e6d9fd3
 @adminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3OTgzNzEwNTUsImV4cCI6MTc5ODQ1NzQ1NX0.XOu2V-0CwfzayuSP_OHY0EVRL5FNnjAa5gzyDkdk7Q4
 
@@ -27,7 +27,20 @@ Authorization: Bearer {{adminToken}}
   "gstin": "22AAAAA0000A1Z5",
   "upi_id": "8930135230@upi",
   "points_per_100": 1,
-  "rupees_per_point": 0.5
+  "rupees_per_point": 0.5,
+  "business_types": ["garments"]
+}
+
+### Add colours and sizes to a store. Any mix of business types and custom
+### entries, any number of times. An empty body {} means garments.
+POST {{baseUrl}}/admin/stores/{{storeId}}/options
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "business_types": [ "ladies_suit"],
+  "colors": [{ "name": "Teal", "hex": "#008080" }],
+  "sizes": [{ "size_group": "Waist", "label": "423" }]
 }
 
 ### List all stores

@@ -84,3 +84,16 @@ Authorization: Bearer {{token}}
 ### Get sale by id (includes items and payments)
 GET {{baseUrl}}/sales/{{saleId}}
 Authorization: Bearer {{token}}
+
+### Custom item with optional colour/size/category (catalogue items are filled
+### in by the server). Send category_id/color_id/size_id, or just the names.
+POST {{baseUrl}}/sales
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "items": [
+    { "is_custom": true, "item_name": "Dupatta", "qty": 1, "unit_price": 150, "colour": "Peach", "size": "Free Size" }
+  ],
+  "payments": [{ "method": "cash", "amount": 150 }]
+}

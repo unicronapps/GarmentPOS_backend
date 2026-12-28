@@ -1,0 +1,47 @@
+@baseUrl = http://localhost:8000
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5ODQ0MzQ4MiwiZXhwIjoxODA2MjE5NDgyfQ.y32gSlrIQ_JXiLg26zn4qpzLngpFLpyMGKKMbHf9PSU
+@colorId = paste-a-colour-id
+@sizeId = paste-a-size-id
+
+### Store colours (add ?include_inactive=true to see hidden ones)
+GET {{baseUrl}}/colors
+Authorization: Bearer {{token}}
+
+### Add a colour (adding a hidden one brings it back)
+POST {{baseUrl}}/colors
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "name": "Teal", "hex": "#008080", "family": "Green" }
+
+### Rename or edit a colour
+PUT {{baseUrl}}/colors/{{colorId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "name": "Dark Teal" }
+
+### Hide a colour
+PUT {{baseUrl}}/colors/{{colorId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "is_active": false }
+
+### Store sizes
+GET {{baseUrl}}/sizes
+Authorization: Bearer {{token}}
+
+### Add a size
+POST {{baseUrl}}/sizes
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "size_group": "Waist", "label": "42", "sort_order": 8 }
+
+### Rename or hide a size
+PUT {{baseUrl}}/sizes/{{sizeId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{ "label": "42W" }

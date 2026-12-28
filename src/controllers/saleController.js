@@ -7,6 +7,34 @@ const PAYMENT_METHODS = ["cash", "upi", "card", "exchange_credit"];
 const REDEEM_RATE = 1;
 const EARN_RATE = 100;
 
+// Category, colour and size of a custom line are optional. A given id must
+// belong to the store, and its name is taken from that row.
+async function describeCustomItem(client, store_id, it) {
+  const details = {};
+  for (const [idField, nameField, table, column] of [
+    ["category_id", "category", "categories", "name"],
+    ["color_id", "colour", "store_colors", "name"],
+    ["size_id", "size", "store_sizes", "label"],
+  ]) {
+    details[idField] = it[idField] || null;
+    details[nameField] = it[nameField] ?? null;
+    if (!details[idField]) continue;
+
+    const result = await client.query(
+      `SELECT ${column} AS name FROM ${table} WHERE id = $1 AND store_id = $2`,
+      [details[idField], store_id]
+    );
+    if (result.rows.length === 0) {
+      throw Object.assign(
+        new Error(`${idField} ${details[idField]} not found for this store`),
+        { statusCode: 400 }
+      );
+    }
+    details[nameField] = result.rows[0].name;
+  }
+  return details;
+}
+
 async function createSale(req, res) {
   const store_id = req.auth.store_id;
   const staff_id = req.auth.staff_id;
@@ -76,6 +104,7 @@ async function createSale(req, res) {
         tax += lineTax;
 
         lineItems.push({
+          ...(await describeCustomItem(client, store_id, it)),
           variant_id: null,
           is_custom: true,
           item_name: it.item_name ?? null,
@@ -89,7 +118,10 @@ async function createSale(req, res) {
       }
 
       const result = await client.query(
-        `SELECT v.id, v.selling_price, v.cost_price, v.stock_qty, p.gst_rate
+        `SELECT v.id, v.selling_price, v.cost_price, v.stock_qty, p.gst_rate,
+                v.size, v.colour, v.color_id, v.size_id, p.category_id,
+                COALESCE((SELECT c.name FROM categories c WHERE c.id = p.category_id),
+                         p.category) AS category
          FROM variants v
          JOIN products p ON p.id = v.product_id
          WHERE v.id = $1 AND v.store_id = $2
@@ -124,6 +156,12 @@ async function createSale(req, res) {
 
       lineItems.push({
         variant_id: it.variant_id,
+        category_id: variant.category_id,
+        category: variant.category,
+        color_id: variant.color_id,
+        colour: variant.colour,
+        size_id: variant.size_id,
+        size: variant.size,
         is_custom: false,
         item_name: null,
         qty: it.qty,
@@ -202,8 +240,9 @@ async function createSale(req, res) {
     const savedItems = [];
     for (const li of lineItems) {
       const itemResult = await client.query(
-        `INSERT INTO sale_items (store_id, sale_id, variant_id, is_custom, item_name, qty, unit_price, unit_cost, gst_rate, line_total)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `INSERT INTO sale_items (store_id, sale_id, variant_id, is_custom, item_name, qty, unit_price, unit_cost, gst_rate, line_total,
+           category_id, category, color_id, colour, size_id, size)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING *`,
         [
           store_id,
@@ -216,6 +255,12 @@ async function createSale(req, res) {
           li.unit_cost,
           li.gst_rate,
           li.line_total,
+          li.category_id,
+          li.category,
+          li.color_id,
+          li.colour,
+          li.size_id,
+          li.size,
         ]
       );
       savedItems.push(itemResult.rows[0]);

@@ -12,6 +12,7 @@ CREATE TABLE public.stores (
   points_per_100 numeric NOT NULL DEFAULT 0 CHECK (points_per_100 >= 0::numeric),
   rupees_per_point numeric NOT NULL DEFAULT 0 CHECK (rupees_per_point >= 0::numeric),
   next_bill_no bigint NOT NULL DEFAULT 1,
+  business_types text[] NOT NULL DEFAULT '{garments}'::text[],
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT stores_pkey PRIMARY KEY (id)
 );
@@ -69,7 +70,11 @@ CREATE TABLE public.variants (
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   mrp numeric NOT NULL DEFAULT 0 CHECK (mrp >= 0::numeric),
+  color_id uuid,
+  size_id uuid,
   CONSTRAINT variants_pkey PRIMARY KEY (id),
+  CONSTRAINT variants_color_fkey FOREIGN KEY (store_id, color_id) REFERENCES public.store_colors(store_id, id),
+  CONSTRAINT variants_size_fkey FOREIGN KEY (store_id, size_id) REFERENCES public.store_sizes(store_id, id),
   CONSTRAINT variants_store_id_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id),
   CONSTRAINT variants_store_id_product_id_fkey FOREIGN KEY (store_id) REFERENCES public.products(store_id)
 );
@@ -113,7 +118,16 @@ CREATE TABLE public.sale_items (
   line_total numeric NOT NULL,
   item_name text,
   is_custom boolean NOT NULL DEFAULT false,
+  category_id uuid,
+  category text,
+  color_id uuid,
+  colour text,
+  size_id uuid,
+  size text,
   CONSTRAINT sale_items_pkey PRIMARY KEY (id),
+  CONSTRAINT sale_items_category_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id) ON DELETE SET NULL,
+  CONSTRAINT sale_items_color_fkey FOREIGN KEY (store_id, color_id) REFERENCES public.store_colors(store_id, id),
+  CONSTRAINT sale_items_size_fkey FOREIGN KEY (store_id, size_id) REFERENCES public.store_sizes(store_id, id),
   CONSTRAINT sale_items_store_id_sale_id_fkey FOREIGN KEY (sale_id) REFERENCES public.sales(id),
   CONSTRAINT sale_items_store_id_sale_id_fkey FOREIGN KEY (store_id) REFERENCES public.sales(store_id),
   CONSTRAINT sale_items_store_id_variant_id_fkey FOREIGN KEY (variant_id) REFERENCES public.variants(id),
@@ -230,3 +244,52 @@ CREATE TABLE public.variant_other_barcodes (
   CONSTRAINT variant_other_barcodes_store_id_variant_id_fkey FOREIGN KEY (variant_id) REFERENCES public.variants(id),
   CONSTRAINT variant_other_barcodes_store_id_variant_id_fkey FOREIGN KEY (store_id) REFERENCES public.variants(store_id)
 );
+-- Colour and size lists (migrations/001_store_colors_sizes.sql)
+CREATE TABLE IF NOT EXISTS master_colors (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name       text NOT NULL,
+  hex        text,
+  family     text,
+  sort_order int  NOT NULL DEFAULT 100,
+  used_for   text NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS master_colors_type_name_key
+  ON master_colors (used_for, lower(name));
+
+CREATE TABLE IF NOT EXISTS master_sizes (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  size_group text NOT NULL,
+  label      text NOT NULL,
+  sort_order int  NOT NULL DEFAULT 100,
+  used_for   text NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS master_sizes_type_group_label_key
+  ON master_sizes (used_for, size_group, lower(label));
+
+-- 2. STORE LISTS
+CREATE TABLE IF NOT EXISTS store_colors (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id        uuid NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  master_color_id uuid REFERENCES master_colors(id) ON DELETE SET NULL,
+  name            text NOT NULL,
+  hex             text,
+  family          text,
+  sort_order      int NOT NULL DEFAULT 100,
+  is_active       boolean NOT NULL DEFAULT true,
+  UNIQUE (store_id, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS store_colors_store_name_key
+  ON store_colors (store_id, lower(name));
+
+CREATE TABLE IF NOT EXISTS store_sizes (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id       uuid NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  master_size_id uuid REFERENCES master_sizes(id) ON DELETE SET NULL,
+  size_group     text NOT NULL,
+  label          text NOT NULL,
+  sort_order     int NOT NULL DEFAULT 100,
+  is_active      boolean NOT NULL DEFAULT true,
+  UNIQUE (store_id, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS store_sizes_store_group_label_key
+  ON store_sizes (store_id, size_group, lower(label));
